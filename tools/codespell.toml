@@ -1,0 +1,3 @@
+[tool.codespell]
+skip = "./target,./.git,*.lock"
+check-hidden = true
