@@ -232,6 +232,102 @@ impl<W: Weight, T> Graph<W, T> {
     pub const fn backward_edge_cell_offsets(&self) -> &[Index] {
         self.backward_edge_cell_offset.as_slice()
     }
+
+    // ---------------------------------------------------------------------------------------
+    // Iterators
+    // ---------------------------------------------------------------------------------------
+
+    /// Iterates over all cell numbers.
+    #[inline]
+    pub fn cell_numbers(&self) -> impl Iterator<Item = PV> + '_ {
+        self.cell_numbers.iter().copied()
+    }
+
+    /// Iterates over the overlay vertex mapping as `(sub-vertex, overlay vertex)` pairs,
+    /// in arbitrary order.
+    #[inline]
+    pub fn overlay_mappings(&self) -> impl Iterator<Item = (&SubVertex, Index)> + '_ {
+        self.overlay_vertices
+            .iter()
+            .map(|(sub_vertex, &index)| (sub_vertex, index))
+    }
+
+    /// Iterates over all vertices (excluding the sentinel) as `(index, vertex)` pairs.
+    #[inline]
+    pub fn vertices(&self) -> impl Iterator<Item = (Index, &Vertex)> + '_ {
+        self.vertices[..self.count_vertices()].iter().enumerate()
+    }
+
+    /// Iterates mutably over all vertices (excluding the sentinel) as `(index, vertex)` pairs.
+    #[inline]
+    pub fn vertices_mut(&mut self) -> impl Iterator<Item = (Index, &mut Vertex)> + '_ {
+        let count = self.count_vertices();
+        self.vertices[..count].iter_mut().enumerate()
+    }
+
+    /// Iterates over all forward (outgoing) edges as `(index, edge)` pairs.
+    #[inline]
+    pub fn forward_edges(&self) -> impl Iterator<Item = (Index, &ForwardEdge<W>)> + '_ {
+        self.forward_edges.iter().enumerate()
+    }
+
+    /// Iterates over all backward (incoming) edges as `(index, edge)` pairs.
+    #[inline]
+    pub fn backward_edges(&self) -> impl Iterator<Item = (Index, &BackwardEdge<W>)> + '_ {
+        self.backward_edges.iter().enumerate()
+    }
+
+    /// Iterates over all edges in the graph as `(tail, head, forward edge index)` triples.
+    pub fn edges(&self) -> impl Iterator<Item = (Index, Index, Index)> + '_ {
+        self.vertices
+            .windows(2)
+            .enumerate()
+            .flat_map(move |(tail, pair)| {
+                (pair[0].first_out..pair[1].first_out)
+                    .map(move |e| (tail, self.forward_edges[e].head, e))
+            })
+    }
+
+    /// Iterates over all outgoing edges of `u` when entering `u` at `entry_point`, as
+    /// `(edge, exit point, turn type)` triples.
+    pub fn out_edges_of(
+        &self,
+        u: Index,
+        entry_point: TurnOrder,
+    ) -> impl Iterator<Item = (&ForwardEdge<W>, TurnOrder, &T)> + '_ {
+        debug_assert!(u < self.count_vertices());
+        debug_assert!((entry_point as Index) < self.in_degree(u));
+        let vertex = &self.vertices[u];
+        let out_degree = self.out_degree(u);
+        let edges = &self.forward_edges[vertex.first_out..vertex.first_out + out_degree];
+        // the turn table row of `entry_point` holds the turn types to every exit point
+        let row_start = vertex.turn_table_ptr + entry_point as Index * out_degree;
+        let turn_types = &self.turn_types[row_start..row_start + out_degree];
+        edges
+            .iter()
+            .zip(turn_types)
+            .enumerate()
+            .map(|(exit_point, (edge, turn_type))| (edge, exit_point as TurnOrder, turn_type))
+    }
+
+    /// Iterates over all incoming edges of `v` when leaving `v` at `exit_point`, as
+    /// `(edge, entry point, turn type)` triples.
+    pub fn in_edges_of(
+        &self,
+        v: Index,
+        exit_point: TurnOrder,
+    ) -> impl Iterator<Item = (&BackwardEdge<W>, TurnOrder, &T)> + '_ {
+        debug_assert!(v < self.count_vertices());
+        debug_assert!((exit_point as Index) < self.out_degree(v));
+        let vertex = &self.vertices[v];
+        let out_degree = self.out_degree(v);
+        let edges = &self.backward_edges[vertex.first_in..vertex.first_in + self.in_degree(v)];
+        // the turn table column of `exit_point` holds the turn types from every entry point
+        edges.iter().enumerate().map(move |(entry_point, edge)| {
+            let offset = vertex.turn_table_ptr + entry_point * out_degree + exit_point as Index;
+            (edge, entry_point as TurnOrder, &self.turn_types[offset])
+        })
+    }
 }
 
 #[derive(Debug, Default)]
