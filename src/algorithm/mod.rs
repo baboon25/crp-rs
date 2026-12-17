@@ -1,5 +1,9 @@
 use crate::{Index, Weight};
 
+mod dijkstra;
+
+pub use dijkstra::*;
+
 /// The result of a [`Query`].
 pub struct QueryResult {
     /// The vertices of the shortest path, from source to target; empty if there is none.

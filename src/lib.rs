@@ -11,4 +11,4 @@ pub type PV = u64;
 pub type TurnOrder = u8;
 
 pub const MAX_WEIGHT: Weight = 1_431_655_765u32;
-pub const INVALID_ID: usize = 4294967295;
+pub const INVALID_ID: u32 = u32::MAX;
