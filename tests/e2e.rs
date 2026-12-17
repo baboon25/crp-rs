@@ -19,7 +19,7 @@ use crp_rs::precalculation::precalculate;
 
 fn fixture(name: &str) -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("tests/fixtures/karlsruhe")
+        .join("examples/karlsruhe")
         .join(name)
 }
 
