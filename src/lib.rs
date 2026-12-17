@@ -1,4 +1,5 @@
 mod algorithm;
+mod datastructures;
 
 pub use algorithm::{Query, QueryResult};
 
