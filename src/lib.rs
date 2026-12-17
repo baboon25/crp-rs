@@ -2,8 +2,7 @@ mod algorithm;
 mod datastructures;
 
 pub use datastructures::*;
-
-pub use algorithm::{Query, QueryResult};
+pub use algorithm::*;
 
 pub type Index = usize;
 pub type Weight = u32;
