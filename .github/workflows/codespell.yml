@@ -2,15 +2,8 @@
 name: Codespell
 
 on:
-  push:
-    branches: [main]
-  pull_request:
-    branches: [main]
-
-concurrency:
-  # Pushes to main get a unique group and always run to completion
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
-  cancel-in-progress: true
+  # Called from ci.yml, which sets triggers, ordering and concurrency
+  workflow_call:
 
 permissions:
   contents: read

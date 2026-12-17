@@ -1,0 +1,51 @@
+name: Documentation
+
+on:
+  # Called from ci.yml on pushes to main only
+  workflow_call:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+
+    runs-on: ubuntu-latest
+
+    env:
+      # Fail on broken intra-doc links and other rustdoc warnings
+      RUSTDOCFLAGS: -D warnings
+
+    steps:
+    - name: Install minimal stable
+      uses: dtolnay/rust-toolchain@631a55b12751854ce901bb631d5902ceb48146f7 # stable
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+    - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+    - name: Build documentation
+      run: cargo doc --workspace --all-features --no-deps
+    - name: Redirect site root to the crate docs
+      # rustdoc writes no index.html at the root of target/doc
+      run: echo '<meta http-equiv="refresh" content="0; url=crp_rs/index.html">' > target/doc/index.html
+    - name: Upload Pages artifact
+      uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+      with:
+        path: target/doc
+
+  deploy:
+
+    needs: build
+    runs-on: ubuntu-latest
+
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+    - name: Deploy to GitHub Pages
+      id: deployment
+      uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

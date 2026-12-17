@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ '**' ]
+
+concurrency:
+  # Pushes to main get a unique group and always run to completion
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  # Stage 1: fast checks, in parallel
+  lint:
+    uses: ./.github/workflows/rust-lint.yml
+
+  codespell:
+    uses: ./.github/workflows/codespell.yml
+
+  # Stage 2: tests, only once both checks pass
+  test:
+    needs: [ lint, codespell ]
+    uses: ./.github/workflows/rust-test.yml
+
+  # Stage 3: docs, only on merge to main
+  docs:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/rust-doc.yml
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
