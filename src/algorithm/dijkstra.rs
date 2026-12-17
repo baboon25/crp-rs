@@ -333,3 +333,172 @@ impl<V> MinIdQueue<V> {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Deterministic pseudo-random numbers (xorshift64).
+    fn xorshift(mut state: u64) -> impl FnMut() -> u64 {
+        move || {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            state
+        }
+    }
+
+    /// Pops everything, as (id, key, value).
+    fn drain<V>(queue: &mut MinIdQueue<V>) -> Vec<(usize, Weight, V)> {
+        std::iter::from_fn(|| queue.pop())
+            .map(|e| (e.id, e.key, e.value))
+            .collect()
+    }
+
+    #[test]
+    fn empty_queue_has_nothing_to_pop() {
+        let mut queue = MinIdQueue::<()>::new(4);
+        assert_eq!(queue.peek(), None);
+        assert_eq!(queue.peek_key(), None);
+        assert_eq!(queue.pop(), None);
+        assert_eq!(queue.key(0), None);
+    }
+
+    #[test]
+    fn pops_entries_in_key_order() {
+        // enough ids for several levels of the 4-ary heap
+        let n = 200;
+        let mut rnd = xorshift(0x9E37_79B9_7F4A_7C15);
+        let mut queue = MinIdQueue::new(n);
+        let mut expected = Vec::new();
+        for id in 0..n {
+            let key = (rnd() % 50) as Weight; // with duplicate keys
+            queue.push(id, key, id * 10);
+            expected.push((key, id));
+        }
+
+        let popped = drain(&mut queue);
+
+        expected.sort();
+        let popped_keys: Vec<_> = popped.iter().map(|&(_, key, _)| key).collect();
+        let expected_keys: Vec<_> = expected.iter().map(|&(key, _)| key).collect();
+        assert_eq!(popped_keys, expected_keys);
+        // every id comes out once, with the key and value it was pushed with
+        let mut ids: Vec<_> = popped.iter().map(|&(id, _, _)| id).collect();
+        ids.sort();
+        assert_eq!(ids, (0..n).collect::<Vec<_>>());
+        for (id, key, value) in popped {
+            assert_eq!(expected[expected.iter().position(|&(_, i)| i == id).unwrap()].0, key);
+            assert_eq!(value, id * 10);
+        }
+    }
+
+    #[test]
+    fn matches_a_sorted_model_under_mixed_operations() {
+        let n = 64;
+        let mut rnd = xorshift(42);
+        let mut queue = MinIdQueue::<()>::new(n);
+        let mut model: Vec<Option<Weight>> = vec![None; n];
+
+        for _ in 0..5_000 {
+            let id = (rnd() % n as u64) as usize;
+            let key = (rnd() % 1_000) as Weight;
+            match rnd() % 4 {
+                0 | 1 => {
+                    queue.push_or_decrease(id, key, ());
+                    if model[id].is_none_or(|old| key < old) {
+                        model[id] = Some(key);
+                    }
+                }
+                2 => match queue.pop() {
+                    Some(entry) => {
+                        let min = model.iter().flatten().min().copied();
+                        assert_eq!(Some(entry.key), min, "popped a key that is not the minimum");
+                        assert_eq!(model[entry.id], Some(entry.key));
+                        model[entry.id] = None;
+                    }
+                    None => assert!(model.iter().all(Option::is_none)),
+                },
+                _ => {
+                    if queue.contains(id) {
+                        queue.increase_key(id, key);
+                        model[id] = model[id].max(Some(key));
+                    }
+                }
+            }
+            for i in 0..n {
+                assert_eq!(queue.key(i), model[i]);
+            }
+        }
+    }
+
+    #[test]
+    fn decrease_key_moves_an_entry_to_the_front() {
+        let mut queue = MinIdQueue::new(10);
+        for id in 0..10 {
+            queue.push(id, 100 + id as Weight, ());
+        }
+
+        assert!(queue.decrease_key(9, 1));
+
+        assert_eq!(queue.peek().map(|e| (e.id, e.key)), Some((9, 1)));
+    }
+
+    #[test]
+    fn decrease_key_ignores_a_larger_key() {
+        let mut queue = MinIdQueue::new(2);
+        queue.push(0, 5, ());
+
+        assert!(!queue.decrease_key(0, 7));
+        assert!(!queue.decrease_key(0, 5));
+
+        assert_eq!(queue.key(0), Some(5));
+    }
+
+    #[test]
+    fn increase_key_moves_an_entry_to_the_back() {
+        let mut queue = MinIdQueue::new(10);
+        for id in 0..10 {
+            queue.push(id, id as Weight, ());
+        }
+
+        assert!(queue.increase_key(0, 1_000));
+        assert!(!queue.increase_key(1, 0));
+
+        let order: Vec<_> = drain(&mut queue).into_iter().map(|(id, _, _)| id).collect();
+        assert_eq!(order, vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 0]);
+    }
+
+    #[test]
+    fn push_or_decrease_keeps_the_smaller_key_and_its_value() {
+        let mut queue = MinIdQueue::new(1);
+
+        assert!(queue.push_or_decrease(0, 10, "first"));
+        assert!(!queue.push_or_decrease(0, 20, "worse"));
+        assert!(queue.push_or_decrease(0, 5, "better"));
+
+        assert_eq!(drain(&mut queue), vec![(0, 5, "better")]);
+    }
+
+    #[test]
+    fn cleared_queue_can_be_reused() {
+        let mut queue = MinIdQueue::new(8);
+        for id in 0..8 {
+            queue.push(id, id as Weight, ());
+        }
+
+        queue.clear();
+
+        assert!(queue.is_empty());
+        assert!((0..8).all(|id| !queue.contains(id)));
+        queue.push(3, 1, ()); // panics in debug builds if 3 were still marked as queued
+        assert_eq!(drain(&mut queue), vec![(3, 1, ())]);
+    }
+
+    #[test]
+    #[should_panic(expected = "id is not queued")]
+    fn decrease_key_of_an_unqueued_id_panics() {
+        let mut queue = MinIdQueue::<()>::new(2);
+        queue.decrease_key(1, 0);
+    }
+}
