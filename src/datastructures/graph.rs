@@ -407,3 +407,317 @@ impl<W: Weight + Default, T: Default> GraphBuilder<W, T> {
         self.data
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[derive(Debug, Default)]
+    struct Unit;
+
+    impl Weight for Unit {
+        fn calculate_weight(&self) -> f32 {
+            0.0
+        }
+    }
+
+    /// The turn type at `vertex` from `entry` to `exit` is `(vertex, entry, exit)`, so a
+    /// lookup in the wrong table, row or column returns a visibly wrong value.
+    type Turn = (Index, TurnOrder, TurnOrder);
+    type TestGraph = Graph<Unit, Turn>;
+
+    const N: usize = 5;
+
+    /// Vertices 0 and 2 have in-degree 2 and out-degree 3, vertex 1 has in-degree 3 and
+    /// out-degree 2, 3 has a self-loop, 0 -> 1 is a parallel edge and 4 is isolated.
+    /// The list is deliberately not sorted by tail or head.
+    const EDGES: [(Index, Index); 9] = [
+        (2, 0),
+        (0, 2),
+        (1, 2),
+        (0, 1),
+        (2, 1),
+        (3, 3),
+        (1, 0),
+        (2, 3),
+        (0, 1),
+    ];
+
+    /// The cell of each vertex: vertices share cells and the cell differs from the index.
+    const CELLS: [Index; N] = [1, 0, 1, 2, 0];
+    const CELL_NUMBERS: [PV; 3] = [100, 101, 102];
+    const FORWARD_CELL_OFFSETS: [Index; 3] = [10, 11, 12];
+    const BACKWARD_CELL_OFFSETS: [Index; 3] = [20, 21, 22];
+
+    /// Builds the adjacency arrays for `n` vertices from an edge list. Within a vertex,
+    /// edges keep their list order, so exit and entry points are list positions.
+    fn from_edges(n: usize, edges: &[(Index, Index)], cells: &[Index]) -> TestGraph {
+        let mut out_degree = vec![0; n];
+        let mut in_degree = vec![0; n];
+        let mut exit_point = Vec::new();
+        let mut entry_point = Vec::new();
+        for &(tail, head) in edges {
+            exit_point.push(out_degree[tail]);
+            entry_point.push(in_degree[head]);
+            out_degree[tail] += 1;
+            in_degree[head] += 1;
+        }
+
+        let prefix_sums = |values: &[Index]| {
+            let mut sums = vec![0];
+            for value in values {
+                sums.push(sums.last().unwrap() + value);
+            }
+            sums
+        };
+        let first_out = prefix_sums(&out_degree);
+        let first_in = prefix_sums(&in_degree);
+        let table_sizes: Vec<_> = (0..n).map(|v| in_degree[v] * out_degree[v]).collect();
+        let turn_table_ptr = prefix_sums(&table_sizes);
+
+        let vertices = (0..=n)
+            .map(|v| Vertex {
+                first_out: first_out[v],
+                first_in: first_in[v],
+                turn_table_ptr: turn_table_ptr[v],
+                pv_ptr: cells.get(v).copied().unwrap_or_default(),
+                ..Default::default()
+            })
+            .collect();
+
+        let mut forward_edges: Vec<ForwardEdge<Unit>> =
+            edges.iter().map(|_| Default::default()).collect();
+        let mut backward_edges: Vec<BackwardEdge<Unit>> =
+            edges.iter().map(|_| Default::default()).collect();
+        for (i, &(tail, head)) in edges.iter().enumerate() {
+            forward_edges[first_out[tail] + exit_point[i]] = ForwardEdge {
+                head,
+                entry_point: entry_point[i] as TurnOrder,
+                ..Default::default()
+            };
+            backward_edges[first_in[head] + entry_point[i]] = BackwardEdge {
+                tail,
+                exit_point: exit_point[i] as TurnOrder,
+                ..Default::default()
+            };
+        }
+
+        let mut turn_types = Vec::new();
+        for v in 0..n {
+            for entry in 0..in_degree[v] {
+                for exit in 0..out_degree[v] {
+                    turn_types.push((v, entry as TurnOrder, exit as TurnOrder));
+                }
+            }
+        }
+
+        let mut builder = Graph::builder();
+        builder
+            .vertices(vertices)
+            .forward_edges(forward_edges)
+            .backward_edges(backward_edges)
+            .turn_types(turn_types);
+        builder.build()
+    }
+
+    fn fixture() -> TestGraph {
+        let mut builder = GraphBuilder {
+            data: from_edges(N, &EDGES, &CELLS),
+        };
+        builder
+            .cell_numbers(CELL_NUMBERS.to_vec())
+            .forward_edge_cell_offset(FORWARD_CELL_OFFSETS.to_vec())
+            .backward_edge_cell_offset(BACKWARD_CELL_OFFSETS.to_vec());
+        builder.build()
+    }
+
+    #[test]
+    fn graph_without_vertices_is_empty() {
+        // without any vertex, and with only the sentinel
+        for graph in [TestGraph::default(), from_edges(0, &[], &[])] {
+            assert_eq!(graph.count_vertices(), 0);
+            assert_eq!(graph.count_edges(), 0);
+            assert_eq!(graph.vertices().count(), 0);
+            assert_eq!(graph.edges().count(), 0);
+        }
+    }
+
+    #[test]
+    #[should_panic]
+    fn sentinel_is_not_a_vertex() {
+        let _ = fixture().out_degree(N);
+    }
+
+    #[test]
+    fn vertices_exclude_the_sentinel() {
+        let graph = fixture();
+        let vertices: Vec<_> = graph.vertices().map(|(v, _)| v).collect();
+        assert_eq!(vertices, (0..N).collect::<Vec<_>>());
+    }
+
+    #[test]
+    fn degrees_count_incident_edges() {
+        let graph = fixture();
+        for v in 0..N {
+            let out_degree = EDGES.iter().filter(|&&(tail, _)| tail == v).count();
+            let in_degree = EDGES.iter().filter(|&&(_, head)| head == v).count();
+            assert_eq!(graph.out_degree(v), out_degree, "out-degree of {v}");
+            assert_eq!(graph.in_degree(v), in_degree, "in-degree of {v}");
+        }
+    }
+
+    #[test]
+    fn edges_are_the_listed_edges() {
+        let graph = fixture();
+        let mut actual: Vec<_> = graph.edges().map(|(tail, head, _)| (tail, head)).collect();
+        let mut expected = EDGES.to_vec();
+        actual.sort();
+        expected.sort();
+        assert_eq!(actual, expected);
+    }
+
+    #[test]
+    fn forward_edges_lead_back_to_their_tail() {
+        let graph = fixture();
+        for (tail, _, e) in graph.edges() {
+            assert_eq!(
+                graph.tail_of_forward_edge(e),
+                tail,
+                "tail of forward edge {e}"
+            );
+        }
+    }
+
+    #[test]
+    fn backward_edges_lead_back_to_their_head() {
+        let graph = fixture();
+        for v in 0..N {
+            let first = graph.entry_offset(v);
+            for b in first..first + graph.in_degree(v) {
+                assert_eq!(
+                    graph.head_of_backward_edge(b),
+                    v,
+                    "head of backward edge {b}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn edge_lookup_finds_exactly_the_listed_edges() {
+        let graph = fixture();
+        for v in 0..N {
+            let in_edges = graph.entry_offset(v)..graph.entry_offset(v) + graph.in_degree(v);
+            let mut found = Vec::new();
+            for u in 0..N {
+                let listed = EDGES.contains(&(u, v));
+                assert_eq!(graph.has_edge(u, v), listed, "has_edge({u}, {v})");
+                match graph.find_backward_edge(u, v) {
+                    Some(b) => {
+                        assert!(listed, "found unlisted edge ({u}, {v})");
+                        assert!(
+                            in_edges.contains(&b),
+                            "edge ({u}, {v}) is not incoming to {v}"
+                        );
+                        found.push(b);
+                    }
+                    None => assert!(!listed, "missed edge ({u}, {v})"),
+                }
+            }
+            // different tails must not resolve to the same backward edge
+            let count = found.len();
+            found.sort();
+            found.dedup();
+            assert_eq!(found.len(), count, "tails of {v} share a backward edge");
+        }
+    }
+
+    #[test]
+    fn turn_type_is_looked_up_by_entry_and_exit_point() {
+        let graph = fixture();
+        for v in 0..N {
+            for entry in 0..graph.in_degree(v) as TurnOrder {
+                for exit in 0..graph.out_degree(v) as TurnOrder {
+                    assert_eq!(*graph.turn_type(v, entry, exit), (v, entry, exit));
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn out_edges_of_pair_each_exit_with_its_edge_and_turn() {
+        let graph = fixture();
+        for v in 0..N {
+            for entry in 0..graph.in_degree(v) as TurnOrder {
+                let mut exits = Vec::new();
+                for (edge, exit, &turn) in graph.out_edges_of(v, entry) {
+                    let expected_edge = graph.forward_edge(graph.exit_offset(v) + exit as Index);
+                    assert!(
+                        std::ptr::eq(edge, expected_edge),
+                        "edge at exit {exit} of {v}"
+                    );
+                    assert_eq!(turn, (v, entry, exit));
+                    exits.push(exit);
+                }
+                let expected: Vec<_> = (0..graph.out_degree(v) as TurnOrder).collect();
+                assert_eq!(exits, expected, "exits of {v} entered at {entry}");
+            }
+        }
+    }
+
+    #[test]
+    fn in_edges_of_pair_each_entry_with_its_edge_and_turn() {
+        let graph = fixture();
+        for v in 0..N {
+            for exit in 0..graph.out_degree(v) as TurnOrder {
+                let mut entries = Vec::new();
+                for (edge, entry, &turn) in graph.in_edges_of(v, exit) {
+                    let expected_edge = graph.backward_edge(graph.entry_offset(v) + entry as Index);
+                    assert!(
+                        std::ptr::eq(edge, expected_edge),
+                        "edge at entry {entry} of {v}"
+                    );
+                    assert_eq!(turn, (v, entry, exit));
+                    entries.push(entry);
+                }
+                let expected: Vec<_> = (0..graph.in_degree(v) as TurnOrder).collect();
+                assert_eq!(entries, expected, "entries of {v} left at {exit}");
+            }
+        }
+    }
+
+    #[test]
+    fn cell_data_is_looked_up_through_the_vertex_cell() {
+        let graph = fixture();
+        for (v, &cell) in CELLS.iter().enumerate() {
+            assert_eq!(
+                graph.cell_number(v),
+                CELL_NUMBERS[cell],
+                "cell number of {v}"
+            );
+            assert_eq!(
+                graph.forward_edge_cell_offset(v),
+                FORWARD_CELL_OFFSETS[cell]
+            );
+            assert_eq!(
+                graph.backward_edge_cell_offset(v),
+                BACKWARD_CELL_OFFSETS[cell]
+            );
+        }
+    }
+
+    #[test]
+    fn overlay_vertex_is_found_only_for_its_exact_sub_vertex() {
+        let mut graph = fixture();
+        let sub_vertex = SubVertex {
+            original_id: 2,
+            turn_order: 1,
+            exit: true,
+        };
+        graph.set_overlay_mapping(HashMap::from([(sub_vertex, 7)]));
+        assert_eq!(graph.overlay_vertex(2, 1, true), Some(7));
+        assert_eq!(graph.overlay_vertex(2, 1, false), None);
+        assert_eq!(graph.overlay_vertex(2, 0, true), None);
+        assert_eq!(graph.overlay_vertex(0, 1, true), None);
+    }
+}
