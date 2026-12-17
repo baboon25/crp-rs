@@ -4,13 +4,7 @@ pub use graph::*;
 
 use std::hash::{Hash, Hasher};
 
-pub(crate) const INVALID_ID: usize = 4294967295;
-
-pub(crate) type Index = usize;
-pub(crate) type Count = usize;
-pub(crate) type PV = u64;
-pub(crate) type TurnOrder = u8;
-
+use crate::{Index, TurnOrder};
 pub trait EdgeType {}
 
 pub trait Weight {
@@ -85,6 +79,6 @@ impl SubVertex {
 }
 
 pub struct VertexIdPair {
-    original_vertex: Index,
-    id: Index,
+    pub original_vertex: Index,
+    pub id: Index,
 }
