@@ -10,8 +10,8 @@
 
 use std::path::PathBuf;
 
-use crp_rs::INF_WEIGHT;
-use crp_rs::algorithm::{CrpQuery, Dijkstra, Query};
+use crp_rs::{MAX_WEIGHT, Query};
+use crp_rs::algorithm::{CrpQuery, Dijkstra};
 use crp_rs::datastructures::MultiLevelPartition;
 use crp_rs::io::parse_osm;
 use crp_rs::metrics::{DistanceFunction, HopFunction, Metric, TimeFunction};
@@ -71,7 +71,7 @@ fn user_gets_the_shortest_route_between_two_places_in_karlsruhe() {
                 "{metric}: route {from} -> {to} is not the shortest"
             );
 
-            if route.path_weight == INF_WEIGHT {
+            if route.path_weight == MAX_WEIGHT {
                 assert!(route.path.is_empty(), "{metric}: {from} -> {to} is unreachable, but has a route");
                 continue;
             }
