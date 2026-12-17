@@ -1,10 +1,143 @@
-use crate::{Count, INVALID_ID, VertexIdPair, Weight};
+use crate::datastructures::{EdgeAttributes, EdgeWeight, Graph};
+use crate::{Count, INVALID_ID, Index, MAX_WEIGHT, VertexIdPair, Weight};
 
-pub struct Dijkstra {
+use super::{Query, QueryResult};
+
+/// Plain Dijkstra on the turn-aware graph. Search states are entry points
+/// (backward edge ids), so turn costs can be charged when leaving a vertex.
+pub struct Dijkstra<'a, W: EdgeWeight, T> {
+    graph: &'a Graph<W, T>,
+    metrics: &'a [Metric],
     dist: Vec<Weight>,
+    /// The query in which `dist` and `parent` of an entry point were last set.
     round: Vec<Count>,
     parent: Vec<VertexIdPair>,
     cur_round: Count,
+    /// Entry points by distance, carrying the vertex they enter.
+    queue: MinIdQueue<Index>,
+}
+
+impl<'a, W: EdgeWeight, T> Dijkstra<'a, W, T> {
+    pub fn new(graph: &'a Graph<W, T>, metrics: &'a [Metric]) -> Self {
+        let edge_count = graph.count_edges();
+        Self {
+            graph,
+            metrics,
+            dist: vec![MAX_WEIGHT; edge_count],
+            round: vec![0; edge_count],
+            parent: vec![VertexIdPair::default(); edge_count],
+            cur_round: 0,
+            queue: MinIdQueue::new(edge_count),
+        }
+    }
+}
+
+impl<W: EdgeWeight, T> Query for Dijkstra<'_, W, T> {
+    /// Shortest path from the head of forward edge `source_edge` to the tail of
+    /// backward edge `target_edge`.
+    fn edge_query(
+        &mut self,
+        source_edge: Index,
+        target_edge: Index,
+        metric_id: Index,
+    ) -> QueryResult {
+        self.cur_round += 1;
+        self.queue.clear();
+
+        let graph = self.graph;
+        let metric = &self.metrics[metric_id];
+
+        let source = graph.forward_edge(source_edge);
+        let s = source.head;
+        let s_id = graph.entry_offset(s) + source.entry_point as Index;
+        let t = graph.backward_edge(target_edge).tail;
+
+        self.dist[s_id] = 0;
+        self.round[s_id] = self.cur_round;
+        self.parent[s_id] = VertexIdPair {
+            original_vertex: s,
+            id: s_id,
+        };
+        self.queue.push(s_id, 0, s);
+
+        // (weight, entry point) of the best path to `t` found so far
+        let mut best: Option<(Weight, Index)> = None;
+
+        while let Some(Entry {
+            id: u_id, value: u, ..
+        }) = self.queue.pop()
+        {
+            let dist_u = self.dist[u_id];
+            if best.is_some_and(|(weight, _)| dist_u > weight) {
+                break;
+            }
+            if u == t && best.is_none_or(|(weight, _)| dist_u < weight) {
+                best = Some((dist_u, u_id));
+            }
+
+            let entry_point = graph.entry_order(u, u_id);
+            for (edge, _, turn_type) in graph.out_edges_of(u, entry_point) {
+                // the source entry point is an arbitrary incoming edge, so turning at `s`
+                // (and at `t`, symmetrically) is free
+                let turn_costs = if u == s || u == t {
+                    0
+                } else {
+                    metric.turn_costs(turn_type)
+                };
+                let new_dist = dist_u
+                    .saturating_add(turn_costs)
+                    .saturating_add(metric.edge_weight(&edge.edge.attributes));
+                if new_dist >= MAX_WEIGHT {
+                    continue;
+                }
+
+                let v = edge.head;
+                let v_id = graph.entry_offset(v) + edge.entry_point as Index;
+                if self.round[v_id] < self.cur_round || new_dist < self.dist[v_id] {
+                    self.dist[v_id] = new_dist;
+                    self.round[v_id] = self.cur_round;
+                    self.parent[v_id] = VertexIdPair {
+                        original_vertex: u,
+                        id: u_id,
+                    };
+                    self.queue.push_or_decrease(v_id, new_dist, v);
+                }
+            }
+        }
+
+        let Some((path_weight, t_id)) = best else {
+            return QueryResult {
+                path: Vec::new(),
+                path_weight: MAX_WEIGHT,
+            };
+        };
+
+        let mut path = vec![t];
+        let mut u_id = t_id;
+        while u_id != s_id {
+            let parent = &self.parent[u_id];
+            path.push(parent.original_vertex);
+            u_id = parent.id;
+        }
+        path.reverse();
+
+        QueryResult { path, path_weight }
+    }
+
+    /// Shortest path from `source` to `target`. `source` needs an incoming and
+    /// `target` an outgoing edge.
+    fn vertex_query(&mut self, source: Index, target: Index, metric_id: Index) -> QueryResult {
+        let graph = self.graph;
+
+        let into_source = graph.backward_edge(graph.entry_offset(source));
+        let source_edge = graph.exit_offset(into_source.tail) + into_source.exit_point as Index;
+
+        let out_of_target = graph.forward_edge(graph.exit_offset(target));
+        let target_edge =
+            graph.entry_offset(out_of_target.head) + out_of_target.entry_point as Index;
+
+        self.edge_query(source_edge, target_edge, metric_id)
+    }
 }
 
 /// An element of a [`MinIdQueue`]: an id, its key and an optional payload.
@@ -30,7 +163,10 @@ impl<V> MinIdQueue<V> {
     const TREE_ARITY: usize = 4;
 
     pub fn new(id_count: usize) -> Self {
-        debug_assert!(id_count < INVALID_ID as usize, "too many ids for u32 positions");
+        debug_assert!(
+            id_count < INVALID_ID as usize,
+            "too many ids for u32 positions"
+        );
         Self {
             id_pos: vec![INVALID_ID; id_count],
             heap: Vec::with_capacity(id_count),
@@ -183,7 +319,11 @@ impl<V> MinIdQueue<V> {
             }
             let last_child = (first_child + Self::TREE_ARITY).min(self.heap.len());
             let smallest = (first_child + 1..last_child).fold(first_child, |min, c| {
-                if self.heap[c].key < self.heap[min].key { c } else { min }
+                if self.heap[c].key < self.heap[min].key {
+                    c
+                } else {
+                    min
+                }
             });
             if self.heap[smallest].key >= self.heap[pos].key {
                 return;

@@ -10,12 +10,12 @@
 
 use std::path::PathBuf;
 
-use crp_rs::algorithm::{CrpQuery, Dijkstra};
+use crp_rs::algorithm::CrpQuery;
 use crp_rs::datastructures::MultiLevelPartition;
 use crp_rs::io::parse_osm;
 use crp_rs::metrics::{DistanceFunction, HopFunction, Metric, TimeFunction};
 use crp_rs::precalculation::precalculate;
-use crp_rs::{MAX_WEIGHT, Query};
+use crp_rs::{Dijkstra, MAX_WEIGHT, Query};
 
 fn fixture(name: &str) -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -44,7 +44,7 @@ fn user_gets_the_shortest_route_between_two_places_in_karlsruhe() {
 
     // and asks for routes between places on the map
     let mut crp = CrpQuery::new(&graph, &overlay, &metrics);
-    let mut dijkstra = Dijkstra::new(&graph, &overlay, &metrics);
+    let mut dijkstra = Dijkstra::new(&graph, &metrics);
 
     let places: Vec<usize> = (0..graph.count_vertices())
         .filter(|&v| graph.in_degree(v) > 0 && graph.out_degree(v) > 0)

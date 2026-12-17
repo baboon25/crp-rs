@@ -37,25 +37,25 @@ pub struct EdgeAttributes<W: EdgeWeight> {
 }
 
 #[derive(Debug, Default)]
-struct Edge<W: EdgeWeight> {
+pub(crate) struct Edge<W: EdgeWeight> {
     index: Index,
-    attributes: EdgeAttributes<W>,
+    pub(crate) attributes: EdgeAttributes<W>,
 }
 
 /// Model an outgoing edge of a vertex. The edge enters vertex @a head at @a entryPoint.
 #[derive(Debug, Default)]
 pub struct ForwardEdge<W: EdgeWeight> {
-    edge: Edge<W>,
-    head: Index,
-    entry_point: TurnOrder,
+    pub(crate) edge: Edge<W>,
+    pub(crate) head: Index,
+    pub(crate) entry_point: TurnOrder,
 }
 
 /// Model an incoming edge of a vertex. The edge exits vertex @a tail at @a exitPoint.
 #[derive(Debug, Default)]
 pub struct BackwardEdge<W: EdgeWeight> {
-    edge: Edge<W>,
-    tail: Index,
-    exit_point: TurnOrder,
+    pub(crate) edge: Edge<W>,
+    pub(crate) tail: Index,
+    pub(crate) exit_point: TurnOrder,
 }
 
 /// Models an entry or exit point in the graph.
@@ -66,6 +66,7 @@ pub struct SubVertex {
     exit: bool,
 }
 
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct VertexIdPair {
     pub original_vertex: Index,
     pub id: Index,

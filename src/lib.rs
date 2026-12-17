@@ -1,8 +1,8 @@
 mod algorithm;
 mod datastructures;
 
-pub use datastructures::*;
 pub use algorithm::*;
+pub use datastructures::*;
 
 pub type Index = usize;
 pub type Weight = u32;
