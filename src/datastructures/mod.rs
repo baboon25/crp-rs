@@ -1,5 +1,4 @@
 mod graph;
-
 pub use graph::*;
 
 use std::hash::Hash;
@@ -22,23 +21,33 @@ pub struct Coordinate {
 /// `backward_edges[first_in(u)..first_in(u + 1)]`. The last vertex is a sentinel.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct Vertex {
-    turn_table_ptr: Index,
-    first_out: Index,
-    first_in: Index,
-    pv_ptr: Index,
-    coord: Coordinate,
+    pub(crate) turn_table_ptr: Index,
+    pub(crate) first_out: Index,
+    pub(crate) first_in: Index,
+    pub(crate) pv_ptr: Index,
+    pub(crate) coord: Coordinate,
 }
 
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Clone)]
 pub struct EdgeAttributes<W: EdgeWeight> {
     pub length: u32,
     pub weight: W,
-    max_height: f32,
+    pub(crate) max_height: f32,
+}
+
+/// An edge of the given length, with default values for everything else.
+impl<W: EdgeWeight + Default> From<u32> for EdgeAttributes<W> {
+    fn from(length: u32) -> Self {
+        Self {
+            length,
+            ..Default::default()
+        }
+    }
 }
 
 #[derive(Debug, Default)]
 pub(crate) struct Edge<W: EdgeWeight> {
-    index: Index,
+    pub(crate) index: Index,
     pub(crate) attributes: EdgeAttributes<W>,
 }
 

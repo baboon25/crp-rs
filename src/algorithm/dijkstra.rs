@@ -1,5 +1,5 @@
-use crate::datastructures::{EdgeAttributes, EdgeWeight, Graph};
-use crate::{Count, INVALID_ID, Index, MAX_WEIGHT, VertexIdPair, Weight};
+use crate::datastructures::{Graph, EdgeWeight};
+use crate::{Count, INVALID_ID, Index, MAX_WEIGHT, TurnCost, VertexIdPair, Weight};
 
 use super::{Query, QueryResult};
 
@@ -388,7 +388,10 @@ mod tests {
         ids.sort();
         assert_eq!(ids, (0..n).collect::<Vec<_>>());
         for (id, key, value) in popped {
-            assert_eq!(expected[expected.iter().position(|&(_, i)| i == id).unwrap()].0, key);
+            assert_eq!(
+                expected[expected.iter().position(|&(_, i)| i == id).unwrap()].0,
+                key
+            );
             assert_eq!(value, id * 10);
         }
     }
@@ -500,5 +503,219 @@ mod tests {
     fn decrease_key_of_an_unqueued_id_panics() {
         let mut queue = MinIdQueue::<()>::new(2);
         queue.decrease_key(1, 0);
+    }
+}
+
+#[cfg(test)]
+mod query_tests {
+    use super::*;
+    use crate::metrics::{DistanceFunction, HopFunction};
+
+    use crate::utils::graph_from_edges;
+
+    /// Edge data for tests: cost functions read `EdgeAttributes::length` instead.
+    #[derive(Debug, Default, Clone)]
+    struct NoWeight;
+
+    impl EdgeWeight for NoWeight {
+        fn calculate_weight(&self) -> f32 {
+            0.0
+        }
+    }
+
+    /// A turn that is free, has fixed costs or is forbidden.
+    #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+    enum TestTurn {
+        #[default]
+        Free,
+        Costs(Weight),
+        Forbidden,
+    }
+
+    impl TurnCost for TestTurn {
+        fn turn_costs(&self) -> Weight {
+            match *self {
+                TestTurn::Free => 0,
+                TestTurn::Costs(costs) => costs,
+                TestTurn::Forbidden => MAX_WEIGHT,
+            }
+        }
+    }
+
+    type TestGraph = Graph<NoWeight, TestTurn>;
+
+    fn distance_metric(graph: &TestGraph) -> Vec<Metric<NoWeight, TestTurn>> {
+        vec![Metric::without_overlay(
+            graph,
+            Box::new(DistanceFunction {}),
+        )]
+    }
+
+    /// Deterministic pseudo-random numbers (xorshift64).
+    fn xorshift(mut state: u64) -> impl FnMut() -> u64 {
+        move || {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            state
+        }
+    }
+
+    /// Oracle: shortest distances between all vertices (Floyd-Warshall), without turns.
+    fn all_shortest_distances(n: usize, edges: &[(Index, Index, u32)]) -> Vec<Vec<Option<u64>>> {
+        let mut dist = vec![vec![None; n]; n];
+        for (v, row) in dist.iter_mut().enumerate() {
+            row[v] = Some(0);
+        }
+        for &(tail, head, length) in edges {
+            let length = Some(length as u64);
+            if dist[tail][head].is_none() || length < dist[tail][head] {
+                dist[tail][head] = length;
+            }
+        }
+        for k in 0..n {
+            for i in 0..n {
+                for j in 0..n {
+                    if let (Some(a), Some(b)) = (dist[i][k], dist[k][j]) {
+                        if dist[i][j].is_none_or(|d| a + b < d) {
+                            dist[i][j] = Some(a + b);
+                        }
+                    }
+                }
+            }
+        }
+        dist
+    }
+
+    #[test]
+    fn finds_the_shortest_route_on_random_graphs() {
+        let mut rnd = xorshift(0x9E37_79B9_7F4A_7C15);
+        for _ in 0..50 {
+            // with self-loops, parallel edges and unreachable vertices
+            let n = 2 + (rnd() % 9) as usize;
+            let edges: Vec<_> = (0..rnd() % (3 * n as u64))
+                .map(|_| {
+                    let tail = (rnd() % n as u64) as usize;
+                    let head = (rnd() % n as u64) as usize;
+                    (tail, head, 1 + (rnd() % 20) as u32)
+                })
+                .collect();
+            let graph: TestGraph = graph_from_edges(n, &edges, |_, _, _| TestTurn::Free);
+            let metrics = distance_metric(&graph);
+            let mut dijkstra = Dijkstra::new(&graph, &metrics);
+            let shortest = all_shortest_distances(n, &edges);
+
+            for s in (0..n).filter(|&s| graph.in_degree(s) > 0) {
+                for t in (0..n).filter(|&t| graph.out_degree(t) > 0) {
+                    let route = dijkstra.vertex_query(s, t, 0);
+
+                    let Some(expected) = shortest[s][t] else {
+                        assert_eq!(route.path_weight, MAX_WEIGHT, "{s} -> {t} is unreachable");
+                        assert!(route.path.is_empty(), "{s} -> {t} is unreachable");
+                        continue;
+                    };
+                    assert_eq!(route.path_weight as u64, expected, "{s} -> {t}: {edges:?}");
+                    assert_eq!(route.path.first(), Some(&s));
+                    assert_eq!(route.path.last(), Some(&t));
+                    // the route follows edges and is as long as its weight
+                    let length: u64 = route
+                        .path
+                        .windows(2)
+                        .map(|leg| {
+                            edges
+                                .iter()
+                                .filter(|&&(tail, head, _)| (tail, head) == (leg[0], leg[1]))
+                                .map(|&(_, _, length)| length as u64)
+                                .min()
+                                .unwrap_or_else(|| panic!("{s} -> {t}: no edge {leg:?}"))
+                        })
+                        .sum();
+                    assert_eq!(length, expected, "{s} -> {t}: {:?}", route.path);
+                }
+            }
+        }
+    }
+
+    /// 0 -> 1 -> 2 is 2 long, the detour 0 -> 3 -> 2 is 4 long. `turn_at_1` is the
+    /// turn from 0 -> 1 into 1 -> 2. Edges 4 -> 0 and 2 -> 4 make 0 a valid source
+    /// and 2 a valid target.
+    fn detour_graph(turn_at_1: TestTurn) -> TestGraph {
+        let edges = vec![
+            (0, 1, 1),
+            (1, 2, 1),
+            (0, 3, 2),
+            (3, 2, 2),
+            (4, 0, 1),
+            (2, 4, 1),
+        ];
+        graph_from_edges(
+            5,
+            &edges,
+            |v, _, _| if v == 1 { turn_at_1 } else { TestTurn::Free },
+        )
+    }
+
+    fn route(graph: &TestGraph, s: Index, t: Index) -> (Vec<Index>, Weight) {
+        let metrics = distance_metric(graph);
+        let result = Dijkstra::new(graph, &metrics).vertex_query(s, t, 0);
+        (result.path, result.path_weight)
+    }
+
+    #[test]
+    fn a_forbidden_turn_is_never_taken() {
+        assert_eq!(
+            route(&detour_graph(TestTurn::Free), 0, 2),
+            (vec![0, 1, 2], 2)
+        );
+        assert_eq!(
+            route(&detour_graph(TestTurn::Forbidden), 0, 2),
+            (vec![0, 3, 2], 4)
+        );
+    }
+
+    #[test]
+    fn turn_costs_are_part_of_the_route_weight() {
+        assert_eq!(
+            route(&detour_graph(TestTurn::Costs(1)), 0, 2),
+            (vec![0, 1, 2], 3)
+        );
+        assert_eq!(
+            route(&detour_graph(TestTurn::Costs(5)), 0, 2),
+            (vec![0, 3, 2], 4)
+        );
+    }
+
+    #[test]
+    fn each_metric_finds_its_own_shortest_route() {
+        // 0 -> 1 -> 2 is shorter, 0 -> 2 has fewer edges
+        let edges = [(0, 1, 1), (1, 2, 1), (0, 2, 10), (3, 0, 1), (2, 3, 1)];
+        let graph: TestGraph = graph_from_edges(4, &edges, |_, _, _| TestTurn::Free);
+        let metrics = vec![
+            Metric::without_overlay(&graph, Box::new(DistanceFunction {})),
+            Metric::without_overlay(&graph, Box::new(HopFunction {})),
+        ];
+        let mut dijkstra = Dijkstra::new(&graph, &metrics);
+
+        let by_distance = dijkstra.vertex_query(0, 2, 0);
+        let by_hops = dijkstra.vertex_query(0, 2, 1);
+
+        assert_eq!(
+            (by_distance.path, by_distance.path_weight),
+            (vec![0, 1, 2], 2)
+        );
+        assert_eq!((by_hops.path, by_hops.path_weight), (vec![0, 2], 1));
+    }
+
+    #[test]
+    fn unreachable_target_has_no_route() {
+        let edges = [(0, 1, 1), (1, 0, 1), (2, 3, 1), (3, 2, 1)];
+        let graph: TestGraph = graph_from_edges(4, &edges, |_, _, _| TestTurn::Free);
+        assert_eq!(route(&graph, 0, 2), (vec![], MAX_WEIGHT));
+    }
+
+    #[test]
+    fn route_from_a_vertex_to_itself_is_just_that_vertex() {
+        let graph = detour_graph(TestTurn::Free);
+        assert_eq!(route(&graph, 2, 2), (vec![2], 0));
     }
 }
