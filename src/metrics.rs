@@ -271,3 +271,138 @@ where
 fn invalid_data(message: String) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, message)
 }
+
+#[cfg(test)]
+impl<W: EdgeWeight, T: TurnCost> Metric<W, T> {
+    /// A metric without overlay weights: enough for searches on the graph itself.
+    pub(crate) fn without_overlay(
+        graph: &Graph<W, T>,
+        cost_function: Box<dyn CostFunction<W, T>>,
+    ) -> Self {
+        let (turn_table_offsets, turn_table_diffs) =
+            turn_table_diffs(graph, cost_function.as_ref());
+        Self {
+            cost_function,
+            weights: OverlayWeights::from(Vec::new()),
+            turn_table_offsets,
+            turn_table_diffs,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::utils::graph_from_edges;
+
+    /// Edge data for tests: cost functions read `EdgeAttributes::length` instead.
+    #[derive(Debug, Default, Clone)]
+    struct NoWeight;
+
+    impl EdgeWeight for NoWeight {
+        fn calculate_weight(&self) -> f32 {
+            0.0
+        }
+    }
+
+    /// A turn that is free or has fixed costs.
+    #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+    enum TestTurn {
+        #[default]
+        Free,
+        Costs(Weight),
+    }
+
+    impl TurnCost for TestTurn {
+        fn turn_costs(&self) -> Weight {
+            match *self {
+                TestTurn::Free => 0,
+                TestTurn::Costs(costs) => costs,
+            }
+        }
+    }
+
+    /// Turn costs at vertex 1, by entry point (from 0, from 2) and exit point
+    /// (to 3, 4, 5). In- and out-degree differ, so swapped dimensions show up.
+    const COSTS_AT_1: [[Weight; 3]; 2] = [[0, 5, 2], [3, 1, 4]];
+    /// Turn costs at vertex 3, by entry point (from 1, from 4) and exit point (to 0, 2).
+    const COSTS_AT_3: [[Weight; 2]; 2] = [[7, 0], [0, 0]];
+
+    fn fixture() -> Graph<NoWeight, TestTurn> {
+        let edges = [(0, 1, 1), (2, 1, 1), (1, 3, 1), (1, 4, 1), (1, 5, 1), (4, 3, 1), (3, 0, 1), (3, 2, 1)];
+        graph_from_edges(6, &edges, |v, entry, exit| {
+            let (entry, exit) = (entry as usize, exit as usize);
+            match v {
+                1 => TestTurn::Costs(COSTS_AT_1[entry][exit]),
+                3 => TestTurn::Costs(COSTS_AT_3[entry][exit]),
+                _ => TestTurn::Free,
+            }
+        })
+    }
+
+    fn distance_metric(graph: &Graph<NoWeight, TestTurn>) -> Metric<NoWeight, TestTurn> {
+        Metric::without_overlay(graph, Box::new(DistanceFunction {}))
+    }
+
+    /// Entry differences `[i][j]` and exit differences `[i][j]`, worked out by hand.
+    fn expected_differences() -> [(Index, Vec<Vec<i32>>, Vec<Vec<i32>>); 2] {
+        [
+            (1, vec![vec![0, 4], vec![3, 0]], vec![vec![0, 2, -1], vec![5, 0, 3], vec![2, 3, 0]]),
+            (3, vec![vec![0, 7], vec![0, 0]], vec![vec![0, 7], vec![0, 0]]),
+        ]
+    }
+
+    fn assert_differences(metric: &Metric<NoWeight, TestTurn>) {
+        for (v, entry, exit) in expected_differences() {
+            for (i, row) in entry.iter().enumerate() {
+                for (j, &expected) in row.iter().enumerate() {
+                    let offset = i * entry.len() + j;
+                    assert_eq!(metric.max_entry_turn_table_diff(v, offset), expected, "entry ({i}, {j}) at {v}");
+                }
+            }
+            for (i, row) in exit.iter().enumerate() {
+                for (j, &expected) in row.iter().enumerate() {
+                    let offset = i * exit.len() + j;
+                    assert_eq!(metric.max_exit_turn_table_diff(v, offset), expected, "exit ({i}, {j}) at {v}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn turn_table_differences_are_the_largest_cost_differences() {
+        let graph = fixture();
+        assert_differences(&distance_metric(&graph));
+    }
+
+    #[test]
+    fn written_metric_reads_back_unchanged() {
+        let graph = fixture();
+        let mut text = Vec::new();
+        distance_metric(&graph).write_to(&mut text).unwrap();
+
+        let read: Metric<NoWeight, TestTurn> =
+            Metric::read_from(text.as_slice(), Box::new(DistanceFunction {})).unwrap();
+
+        assert_differences(&read);
+        assert_eq!(read.weights(), distance_metric(&graph).weights());
+    }
+
+    #[test]
+    fn rejects_malformed_input() {
+        let cases = [
+            ("", "missing header"),
+            ("0 1\n", "instead of 3"),
+            ("0 1 0\n\n", "missing turn-table offsets"),
+            ("0 2 0\n\n0\n\n", "expected 2 turn-table offsets"),
+            ("0 1 1\n\n0\nx\n", "invalid turn-table differences"),
+        ];
+        for (input, message) in cases {
+            let error = Metric::<NoWeight, TestTurn>::read_from(input.as_bytes(), Box::new(DistanceFunction {}))
+                .err()
+                .unwrap_or_else(|| panic!("{input:?} was accepted"));
+            assert_eq!(error.kind(), io::ErrorKind::InvalidData, "{input:?}");
+            assert!(error.to_string().contains(message), "{input:?}: {error}");
+        }
+    }
+}
