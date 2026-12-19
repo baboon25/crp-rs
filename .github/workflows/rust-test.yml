@@ -1,4 +1,4 @@
-name: Tests
+name: Unit tests
 
 on:
   # Called from ci.yml, which sets triggers, ordering and concurrency
@@ -23,8 +23,8 @@ jobs:
       with:
         # Only save the cache on main; feature-branch caches would just get evicted under the 10 GB budget
         save-if: ${{ github.ref == 'refs/heads/main' }}
-    - name: Run tests
-      run: cargo test --workspace --all-targets --all-features
+    - name: Run unit tests
+      # --lib skips the e2e tests in tests/, which rust-e2e.yml runs
+      run: cargo test --workspace --all-features --lib
     - name: Run doctests
-      # --all-targets skips doctests, so run them separately
       run: cargo test --workspace --all-features --doc

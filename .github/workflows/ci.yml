@@ -15,21 +15,25 @@ permissions:
   contents: read
 
 jobs:
-  # Stage 1: fast checks, in parallel
+  # Stage 1: checks and unit tests, in parallel
   lint:
     uses: ./.github/workflows/rust-lint.yml
 
   codespell:
     uses: ./.github/workflows/codespell.yml
 
-  # Stage 2: tests, only once both checks pass
   test:
-    needs: [ lint, codespell ]
     uses: ./.github/workflows/rust-test.yml
 
-  # Stage 3: docs, only on merge to main
+  # Stage 2: e2e tests, only on PRs into main and once stage 1 passes
+  e2e:
+    needs: [ lint, codespell, test ]
+    if: github.event_name == 'pull_request' && github.base_ref == 'main'
+    uses: ./.github/workflows/rust-e2e.yml
+
+  # Docs, only on merge to main
   docs:
-    needs: test
+    needs: [ lint, codespell, test ]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     uses: ./.github/workflows/rust-doc.yml
     permissions:

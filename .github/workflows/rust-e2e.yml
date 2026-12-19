@@ -1,0 +1,27 @@
+name: E2E tests
+
+on:
+  # Called from ci.yml, which sets triggers, ordering and concurrency
+  workflow_call:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  e2e:
+
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Install minimal stable
+      uses: dtolnay/rust-toolchain@631a55b12751854ce901bb631d5902ceb48146f7 # stable
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+    - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      with:
+        # Only save the cache on main; feature-branch caches would just get evicted under the 10 GB budget
+        save-if: ${{ github.ref == 'refs/heads/main' }}
+    - name: Run e2e tests
+      run: cargo test --workspace --all-features --test e2e
