@@ -1,0 +1,23 @@
+# Local hooks; CI (.github/workflows/ci.yml) remains the source of truth.
+# Setup, once per clone:  pip install pre-commit && pre-commit install
+default_install_hook_types: [ pre-commit, pre-push ]
+default_stages: [ pre-commit ]
+
+repos:
+  - repo: https://github.com/codespell-project/codespell
+    rev: v2.4.3
+    hooks:
+      - id: codespell
+        # Fix spelling in place; the commit is stopped so you can review and re-add
+        args: [ --toml, tools/codespell.toml, --write-changes ]
+        additional_dependencies: [ tomli ]
+
+  - repo: local
+    hooks:
+      - id: cargo-fmt
+        name: cargo fmt
+        # Format in place; the commit is stopped so you can review and re-add
+        entry: cargo fmt --all
+        language: system
+        types: [ rust ]
+        pass_filenames: false
