@@ -1,7 +1,10 @@
 mod graph;
 mod min_id_queue;
+mod overlay_graph;
+
 pub use graph::*;
 pub(crate) use min_id_queue::{Entry, MinIdQueue};
+pub use overlay_graph::*;
 
 use std::hash::Hash;
 
