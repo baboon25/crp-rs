@@ -1,12 +1,14 @@
 mod graph;
 mod level_info;
 mod min_id_queue;
+mod multi_level_partition;
 mod overlay_graph;
 mod overlay_weights;
 
 pub use graph::*;
 pub use level_info::*;
 pub(crate) use min_id_queue::{Entry, MinIdQueue};
+pub use multi_level_partition::*;
 pub use overlay_graph::*;
 pub use overlay_weights::*;
 
