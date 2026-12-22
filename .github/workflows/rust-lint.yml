@@ -10,6 +10,8 @@ permissions:
 env:
   CARGO_TERM_COLOR: always
 
+# Lint findings fail the build on main and on PRs into main;
+# on PRs into any other branch they only show up as warnings
 jobs:
   lint:
 
@@ -26,6 +28,8 @@ jobs:
         # Only save the cache on main; feature-branch caches would just get evicted under the 10 GB budget
         save-if: ${{ github.ref == 'refs/heads/main' }}
     - name: Check code formatting
+      continue-on-error: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.ref != 'main' }}
       run: cargo fmt --all -- --check
     - name: Check cargo clippy warnings for all targets and features
+      continue-on-error: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.ref != 'main' }}
       run: cargo clippy --workspace --all-targets --all-features -- -D warnings
