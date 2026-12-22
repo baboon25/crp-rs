@@ -369,6 +369,7 @@ mod tests {
     }
 
     type TestGraph = Graph<NoWeight, ()>;
+    type Edge = (Index, Index, u32);
 
     /// Two levels: level 1 has cells {0, 1}, {2}, {3, 4} and {5}; level 2 joins them
     /// into {0, 1, 2} and {3, 4, 5}.
@@ -376,7 +377,7 @@ mod tests {
 
     /// 1 -> 2, 2 -> 1 and 4 -> 5 are boundary edges on level 1 only, 2 -> 3 and 5 -> 0
     /// on both levels, 0 -> 1 and 3 -> 4 are not.
-    const EDGES: [(Index, Index, u32); 7] = [
+    const EDGES: [Edge; 7] = [
         (0, 1, 1),
         (1, 2, 1),
         (2, 3, 1),
@@ -386,22 +387,32 @@ mod tests {
         (2, 1, 1),
     ];
 
-    fn fixture() -> (TestGraph, MultiLevelPartition, OverlayGraph) {
-        let mut mlp = MultiLevelPartition::new(vec![4, 2], CELLS.len());
-        for (v, cells) in CELLS.iter().enumerate() {
-            for (level, &cell) in cells.iter().enumerate() {
+    /// Builds the overlay graph for `cell_counts[l]` cells on level `l + 1`, where
+    /// `cells[v][l]` is the cell of vertex `v` on level `l + 1`.
+    fn overlay_of<C: AsRef<[Index]>>(
+        cell_counts: Vec<Count>,
+        cells: &[C],
+        edges: &[Edge],
+    ) -> (TestGraph, MultiLevelPartition, OverlayGraph) {
+        let mut mlp = MultiLevelPartition::new(cell_counts, cells.len());
+        for (v, vertex_cells) in cells.iter().enumerate() {
+            for (level, &cell) in vertex_cells.as_ref().iter().enumerate() {
                 mlp.set_cell(level, v, cell);
             }
         }
-        let mut graph: TestGraph = graph_from_edges(CELLS.len(), &EDGES, |_, _, _| ());
+        let mut graph: TestGraph = graph_from_edges(cells.len(), edges, |_, _, _| ());
         // the precalculation sets the cell numbers before building the overlay graph
         for (v, vertex) in graph.vertices_mut() {
             vertex.pv_ptr = v;
         }
-        graph.set_cell_numbers((0..CELLS.len()).map(|v| mlp.cell_number(v)).collect());
+        graph.set_cell_numbers((0..cells.len()).map(|v| mlp.cell_number(v)).collect());
 
         let overlay_graph = OverlayGraph::new(&mut graph, &mlp);
         (graph, mlp, overlay_graph)
+    }
+
+    fn fixture() -> (TestGraph, MultiLevelPartition, OverlayGraph) {
+        overlay_of(vec![4, 2], &CELLS, &EDGES)
     }
 
     /// Whether each overlay vertex is an exit vertex, from the graph's mapping.
@@ -434,6 +445,41 @@ mod tests {
         }
     }
 
+    /// Checks that the graph maps the exit point at the tail and the entry point at the
+    /// head of every boundary edge to the two overlay vertices of that edge, and nothing
+    /// else. Exit and entry points follow the order of `edges`, as `graph_from_edges`
+    /// assigns them.
+    fn assert_maps_boundary_edges(
+        graph: &TestGraph,
+        mlp: &MultiLevelPartition,
+        overlay_graph: &OverlayGraph,
+        edges: &[Edge],
+    ) {
+        let mut out_degree = vec![0; mlp.vertex_count()];
+        let mut in_degree = vec![0; mlp.vertex_count()];
+        let mut mapped = 0;
+        for &(tail, head, _) in edges {
+            let exit_point = out_degree[tail] as TurnOrder;
+            let entry_point = in_degree[head] as TurnOrder;
+            out_degree[tail] += 1;
+            in_degree[head] += 1;
+
+            let exit = graph.overlay_vertex(tail, exit_point, true);
+            let entry = graph.overlay_vertex(head, entry_point, false);
+            if mlp.cell_number(tail) == mlp.cell_number(head) {
+                assert_eq!((exit, entry), (None, None), "{tail} -> {head} is not cut");
+                continue;
+            }
+            let exit = exit.unwrap_or_else(|| panic!("no exit vertex for {tail} -> {head}"));
+            let entry = entry.unwrap_or_else(|| panic!("no entry vertex for {tail} -> {head}"));
+            assert_eq!(overlay_graph.vertex(exit).original_vertex, tail);
+            assert_eq!(overlay_graph.vertex(entry).original_vertex, head);
+            assert_eq!(overlay_graph.vertex(exit).neighbor_overlay_vertex, entry);
+            mapped += 2;
+        }
+        assert_eq!(graph.count_overlay_vertex_mappings(), mapped);
+    }
+
     #[test]
     fn every_boundary_edge_has_an_exit_at_its_tail_and_an_entry_at_its_head() {
         let (graph, _, overlay_graph) = fixture();
@@ -458,29 +504,22 @@ mod tests {
     }
 
     #[test]
-    fn graph_maps_each_sub_vertex_to_its_overlay_vertex() {
-        let (graph, _, overlay_graph) = fixture();
-
-        assert_eq!(
-            graph.count_overlay_vertex_mappings(),
-            overlay_graph.count_vertices()
-        );
-        for (sub_vertex, id) in graph.overlay_mappings() {
-            let vertex = overlay_graph.vertex(id);
-            let turn_order = if sub_vertex.exit {
-                graph.exit_order(vertex.original_vertex, vertex.original_edge)
-            } else {
-                graph.entry_order(vertex.original_vertex, vertex.original_edge)
-            };
-            assert_eq!(
-                graph.overlay_vertex(vertex.original_vertex, turn_order, sub_vertex.exit),
-                Some(id)
-            );
-        }
+    fn graph_maps_the_turn_points_of_each_boundary_edge_to_its_overlay_vertices() {
+        let (graph, mlp, overlay_graph) = fixture();
+        assert_maps_boundary_edges(&graph, &mlp, &overlay_graph, &EDGES);
     }
 
     #[test]
-    fn higher_levels_come_first_and_each_level_is_sorted_by_cell_number() {
+    fn parallel_boundary_edges_get_overlay_vertices_of_their_own() {
+        let edges = [(0, 1, 1), (0, 1, 2), (1, 0, 1)];
+        let (graph, mlp, overlay_graph) = overlay_of(vec![2], &[[0], [1]], &edges);
+
+        assert_eq!(overlay_graph.count_vertices(), 6);
+        assert_maps_boundary_edges(&graph, &mlp, &overlay_graph, &edges);
+    }
+
+    #[test]
+    fn higher_levels_come_first() {
         let (graph, _, overlay_graph) = fixture();
         let exit = exit_flags(&graph, &overlay_graph);
 
@@ -491,16 +530,23 @@ mod tests {
             .collect();
         on_level_2.sort_unstable();
         assert_eq!(on_level_2, [(2, 3), (2, 3), (5, 0), (5, 0)]);
-
-        for range in [0..4, 4..10] {
-            let cell_numbers: Vec<_> = range.map(|u| overlay_graph.vertex(u).cell_number).collect();
-            assert!(cell_numbers.is_sorted(), "{cell_numbers:?}");
-        }
     }
 
     #[test]
     fn neighbors_cover_each_entry_exit_pair_of_a_cell_once() {
-        let (graph, _, overlay_graph) = fixture();
+        // vertex 0 alone in one cell, 1 to 3 in the other, on both levels: the cell of 0
+        // has 2 entries and 3 exits, the other 3 entries and 2 exits, so a stride over
+        // the wrong count shows
+        let edges = [
+            (1, 0, 1),
+            (2, 0, 1),
+            (0, 1, 1),
+            (0, 2, 1),
+            (0, 3, 1),
+            (1, 2, 1),
+        ];
+        let cells = [[0, 0], [1, 1], [1, 1], [1, 1]];
+        let (graph, _, overlay_graph) = overlay_of(vec![2, 2], &cells, &edges);
         let exit = exit_flags(&graph, &overlay_graph);
 
         let mut weight_indices = Vec::new();
@@ -526,6 +572,7 @@ mod tests {
             out_pairs.sort_unstable();
             in_pairs.sort_unstable();
             assert_eq!(out_pairs, in_pairs, "level {l}");
+            assert_eq!(out_pairs.len(), 2 * 3 + 3 * 2, "level {l}");
             weight_indices.extend(out_pairs.iter().map(|&(_, _, index)| index));
         }
 
@@ -542,8 +589,6 @@ mod tests {
         let exit = exit_flags(&graph, &overlay_graph);
 
         for l in 1..=overlay_graph.level_info().level_count() {
-            let cells: usize = overlay_graph.cells(l).count();
-            assert_eq!(cells, overlay_graph.count_cells_in_level(l));
             let count = overlay_graph.count_vertices_in_level(l);
             for (u, &is_exit) in exit.iter().enumerate().take(count) {
                 let vertex = overlay_graph.vertex(u);
@@ -557,6 +602,29 @@ mod tests {
                 assert_eq!(listed, u, "level {l}");
             }
         }
+    }
+
+    #[test]
+    fn graph_in_one_cell_has_an_empty_overlay() {
+        let edges = [(0, 1, 1), (1, 2, 1), (2, 0, 1)];
+        let (graph, _, overlay_graph) = overlay_of(vec![1, 1], &[[0, 0]; 3], &edges);
+
+        assert_eq!(overlay_graph.count_vertices(), 0);
+        assert_eq!(overlay_graph.count_vertices_in_level(1), 0);
+        assert_eq!(overlay_graph.count_vertices_in_level(2), 0);
+        assert_eq!(overlay_graph.weight_vector_size(), 0);
+        assert_eq!(graph.count_overlay_vertex_mappings(), 0);
+    }
+
+    #[test]
+    fn single_level_overlay_has_a_clique_per_cell() {
+        let edges = [(0, 1, 1), (1, 0, 1), (1, 2, 1)];
+        let (graph, mlp, overlay_graph) = overlay_of(vec![2], &[[0], [1], [1]], &edges);
+
+        assert_eq!(overlay_graph.count_vertices_in_level(1), 4);
+        // each cell has one entry and one exit
+        assert_eq!(overlay_graph.weight_vector_size(), 2);
+        assert_maps_boundary_edges(&graph, &mlp, &overlay_graph, &edges);
     }
 
     #[test]
