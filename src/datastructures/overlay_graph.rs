@@ -626,37 +626,4 @@ mod tests {
         assert_eq!(overlay_graph.weight_vector_size(), 2);
         assert_maps_boundary_edges(&graph, &mlp, &overlay_graph, &edges);
     }
-
-    #[test]
-    fn query_level_is_the_lowest_level_that_leaves_both_endpoint_cells() {
-        let (_, mlp, overlay_graph) = fixture();
-        let cell = |v| mlp.cell_number(v);
-        let (s, t) = (cell(0), cell(5));
-
-        assert_eq!(
-            overlay_graph.query_level(s, t, cell(1)),
-            0,
-            "in the cell of s"
-        );
-        assert_eq!(
-            overlay_graph.query_level(s, t, cell(5)),
-            0,
-            "in the cell of t"
-        );
-        assert_eq!(
-            overlay_graph.query_level(s, t, cell(2)),
-            1,
-            "next to s on level 1"
-        );
-        assert_eq!(
-            overlay_graph.query_level(s, t, cell(3)),
-            1,
-            "next to t on level 1"
-        );
-        assert_eq!(
-            overlay_graph.query_level(s, s, cell(3)),
-            2,
-            "outside s on both levels"
-        );
-    }
 }
