@@ -1,7 +1,4 @@
-use std::{
-    collections::HashMap,
-    ops::{Deref, DerefMut},
-};
+use std::collections::HashMap;
 
 use crate::{Count, PV};
 
@@ -24,12 +21,6 @@ pub struct Graph<W: EdgeWeight, T> {
     forward_edge_cell_offset: Vec<Index>,
     backward_edge_cell_offset: Vec<Index>,
     overlay_vertices: HashMap<SubVertex, Index>,
-}
-
-impl<W: EdgeWeight + Default, T: Default> Graph<W, T> {
-    pub fn builder() -> GraphBuilder<W, T> {
-        GraphBuilder::new()
-    }
 }
 
 // `Vec` indexing goes through the (non-const) `Index` trait, so the const fns below
@@ -334,79 +325,52 @@ impl<W: EdgeWeight, T> Graph<W, T> {
 
 #[derive(Debug, Default)]
 pub struct GraphBuilder<W: EdgeWeight, T> {
-    data: Graph<W, T>,
-}
-
-impl<W: EdgeWeight, T> Deref for GraphBuilder<W, T> {
-    type Target = Graph<W, T>;
-
-    fn deref(&self) -> &Self::Target {
-        &self.data
-    }
-}
-
-impl<W: EdgeWeight, T> DerefMut for GraphBuilder<W, T> {
-    fn deref_mut(&mut self) -> &mut Self::Target {
-        &mut self.data
-    }
-}
-
-impl<W: EdgeWeight + Default, T: Default> GraphBuilder<W, T> {
-    pub fn new() -> Self {
-        Default::default()
-    }
-
-    // vertices
-    pub fn vertices(&mut self, vertices: Vec<Vertex>) -> &mut Self {
-        self.vertices = vertices;
-        self
-    }
+    pub vertices: Vec<Vertex>,
 
     // edges
-    pub fn forward_edges(&mut self, edges: Vec<ForwardEdge<W>>) -> &mut Self {
-        self.forward_edges = edges;
-        self
-    }
-
-    pub fn backward_edges(&mut self, edges: Vec<BackwardEdge<W>>) -> &mut Self {
-        self.backward_edges = edges;
-        self
-    }
+    pub forward_edges: Vec<ForwardEdge<W>>,
+    pub backward_edges: Vec<BackwardEdge<W>>,
 
     // turn tables
-    pub fn turn_types(&mut self, turn_types: Vec<T>) -> &mut Self {
-        self.turn_types = turn_types;
-        self
-    }
+    pub turn_types: Vec<T>,
 
     // PV
-    pub fn cell_numbers(&mut self, cell_numbers: Vec<PV>) -> &mut Self {
-        self.cell_numbers = cell_numbers;
-        self
-    }
+    pub cell_numbers: Vec<PV>,
+    pub max_edges_in_cell: Index,
+    pub forward_edge_cell_offset: Vec<Index>,
+    pub backward_edge_cell_offset: Vec<Index>,
+    pub overlay_vertices: HashMap<SubVertex, Index>,
+}
 
-    pub fn max_edges_in_cell(&mut self, max_edges_in_cell: Index) -> &mut Self {
-        self.max_edges_in_cell = max_edges_in_cell;
-        self
-    }
-
-    pub fn forward_edge_cell_offset(&mut self, offsets: Vec<Index>) -> &mut Self {
-        self.forward_edge_cell_offset = offsets;
-        self
-    }
-
-    pub fn backward_edge_cell_offset(&mut self, offsets: Vec<Index>) -> &mut Self {
-        self.backward_edge_cell_offset = offsets;
-        self
-    }
-
-    pub fn overlay_vertices(&mut self, overlay_vertices: HashMap<SubVertex, Index>) -> &mut Self {
-        self.overlay_vertices = overlay_vertices;
-        self
-    }
-
+impl<W: EdgeWeight, T> GraphBuilder<W, T> {
     pub fn build(self) -> Graph<W, T> {
-        self.data
+        Graph {
+            vertices: self.vertices,
+            forward_edges: self.forward_edges,
+            backward_edges: self.backward_edges,
+            turn_types: self.turn_types,
+            cell_numbers: self.cell_numbers,
+            max_edges_in_cell: self.max_edges_in_cell,
+            forward_edge_cell_offset: self.forward_edge_cell_offset,
+            backward_edge_cell_offset: self.backward_edge_cell_offset,
+            overlay_vertices: self.overlay_vertices,
+        }
+    }
+}
+
+impl<W: EdgeWeight, T> From<Graph<W, T>> for GraphBuilder<W, T> {
+    fn from(value: Graph<W, T>) -> Self {
+        GraphBuilder {
+            vertices: value.vertices,
+            forward_edges: value.forward_edges,
+            backward_edges: value.backward_edges,
+            turn_types: value.turn_types,
+            cell_numbers: value.cell_numbers,
+            max_edges_in_cell: value.max_edges_in_cell,
+            forward_edge_cell_offset: value.forward_edge_cell_offset,
+            backward_edge_cell_offset: value.backward_edge_cell_offset,
+            overlay_vertices: value.overlay_vertices,
+        }
     }
 }
 
@@ -513,23 +477,23 @@ mod tests {
             }
         }
 
-        let mut builder = Graph::builder();
-        builder
-            .vertices(vertices)
-            .forward_edges(forward_edges)
-            .backward_edges(backward_edges)
-            .turn_types(turn_types);
+        let builder = GraphBuilder {
+            vertices,
+            forward_edges,
+            backward_edges,
+            turn_types,
+            ..Default::default()
+        };
         builder.build()
     }
 
     fn fixture() -> TestGraph {
-        let mut builder = GraphBuilder {
-            data: from_edges(N, &EDGES, &CELLS),
+        let builder = GraphBuilder {
+            cell_numbers: CELL_NUMBERS.to_vec(),
+            forward_edge_cell_offset: FORWARD_CELL_OFFSETS.to_vec(),
+            backward_edge_cell_offset: BACKWARD_CELL_OFFSETS.to_vec(),
+            ..GraphBuilder::from(from_edges(N, &EDGES, &CELLS))
         };
-        builder
-            .cell_numbers(CELL_NUMBERS.to_vec())
-            .forward_edge_cell_offset(FORWARD_CELL_OFFSETS.to_vec())
-            .backward_edge_cell_offset(BACKWARD_CELL_OFFSETS.to_vec());
         builder.build()
     }
 
