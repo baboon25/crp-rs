@@ -70,10 +70,33 @@ impl MultiLevelPartition {
 
         let vertex_count = next("number of vertices")? as usize;
         let mut partition = Self::new(cell_counts, vertex_count);
-        for cell_number in &mut partition.cell_numbers {
-            *cell_number = next("cell number")?;
+        for vertex in 0..vertex_count {
+            let cell_number = next("cell number")?;
+            partition.check_cell_number(vertex, cell_number)?;
+            partition.cell_numbers[vertex] = cell_number;
         }
         Ok(partition)
+    }
+
+    /// Checks that `cell_number` names an existing cell on every level and sets
+    /// no bits above the last level, the invariant [`set_cell`](Self::set_cell) keeps.
+    fn check_cell_number(&self, vertex: Index, cell_number: PV) -> io::Result<()> {
+        let width = *self.pv_offsets.last().unwrap() as u32;
+        if cell_number.checked_shr(width).unwrap_or(0) != 0 {
+            return Err(invalid_data(format!(
+                "vertex {vertex}: cell number {cell_number} sets bits above the last level"
+            )));
+        }
+        for level in 0..self.level_count() {
+            let (shift, mask) = self.field(level);
+            let cell = (cell_number >> shift) & mask;
+            if cell >= self.cell_counts[level] as PV {
+                return Err(invalid_data(format!(
+                    "vertex {vertex}: cell {cell} does not exist on level {level}"
+                )));
+            }
+        }
+        Ok(())
     }
 
     /// Writes the format [`read_from`](Self::read_from) reads.
@@ -264,6 +287,9 @@ mod tests {
             ("1\nfour\n", "invalid cell count"),
             ("1\n0\n0\n", "a level has no cells"),
             ("2\n8589934592\n8589934592\n0\n", "more than 64 bits"),
+            // levels of 2 and 1 bits: level 0 holds 3 in a field that fits 0..=3
+            ("2\n3\n2\n1\n3\n", "cell 3 does not exist on level 0"),
+            ("2\n3\n2\n1\n8\n", "sets bits above the last level"),
         ];
         for (input, message) in cases {
             let error = MultiLevelPartition::read_from(input.as_bytes()).unwrap_err();
