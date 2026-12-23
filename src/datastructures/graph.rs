@@ -89,7 +89,12 @@ impl<W: EdgeWeight, T> Graph<W, T> {
         debug_assert!(
             vertices[u].first_out <= forward_edge && forward_edge < vertices[u + 1].first_out
         );
-        (forward_edge - vertices[u].first_out) as TurnOrder
+        let order = forward_edge - vertices[u].first_out;
+        debug_assert!(
+            order <= TurnOrder::MAX as Index,
+            "more than 256 edges at a vertex"
+        );
+        order as TurnOrder
     }
 
     /// Returns the index of the entry point of a backward edge (u, v) at vertex `v`.
@@ -100,7 +105,12 @@ impl<W: EdgeWeight, T> Graph<W, T> {
         debug_assert!(
             vertices[v].first_in <= backward_edge && backward_edge < vertices[v + 1].first_in
         );
-        (backward_edge - vertices[v].first_in) as TurnOrder
+        let order = backward_edge - vertices[v].first_in;
+        debug_assert!(
+            order <= TurnOrder::MAX as Index,
+            "more than 256 edges at a vertex"
+        );
+        order as TurnOrder
     }
 
     /// Returns the turn type for turning at `u` from `entry_point` to `exit_point`.
