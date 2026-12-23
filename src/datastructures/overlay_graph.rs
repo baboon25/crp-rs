@@ -116,9 +116,10 @@ impl OverlayGraph {
                     original_vertex: target,
                     neighbor_overlay_vertex: vertices.len() - 1,
                     cell_number: target_pv,
-                    original_edge: graph
-                        .find_backward_edge(start, target)
-                        .expect("every forward edge has a backward edge"),
+                    // the backward edge of this very edge: the original searches for one
+                    // from `start`, which finds the same edge for parallel edges
+                    original_edge: graph.entry_offset(target)
+                        + graph.forward_edge(forward_edge).entry_point as Index,
                     entry_exit_point: vec![0; overlay_level],
                 };
                 vertices.push(target_vertex);
@@ -362,7 +363,7 @@ mod tests {
     #[derive(Debug, Default, Clone)]
     struct NoWeight;
 
-    impl Weight for NoWeight {
+    impl EdgeWeight for NoWeight {
         fn calculate_weight(&self) -> f32 {
             0.0
         }
