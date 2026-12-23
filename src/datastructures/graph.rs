@@ -4,7 +4,7 @@ use crate::{Count, PV};
 
 use super::*;
 
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct Graph<W: EdgeWeight, T> {
     vertices: Vec<Vertex>,
 
@@ -21,6 +21,23 @@ pub struct Graph<W: EdgeWeight, T> {
     forward_edge_cell_offset: Vec<Index>,
     backward_edge_cell_offset: Vec<Index>,
     overlay_vertices: HashMap<SubVertex, Index>,
+}
+
+// hand-written: the derive would require `W: Default, T: Default` for an empty graph
+impl<W: EdgeWeight, T> Default for Graph<W, T> {
+    fn default() -> Self {
+        Self {
+            vertices: Vec::new(),
+            forward_edges: Vec::new(),
+            backward_edges: Vec::new(),
+            turn_types: Vec::new(),
+            cell_numbers: Vec::new(),
+            max_edges_in_cell: 0,
+            forward_edge_cell_offset: Vec::new(),
+            backward_edge_cell_offset: Vec::new(),
+            overlay_vertices: HashMap::new(),
+        }
+    }
 }
 
 // `Vec` indexing goes through the (non-const) `Index` trait, so the const fns below
@@ -333,7 +350,7 @@ impl<W: EdgeWeight, T> Graph<W, T> {
     }
 }
 
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct GraphBuilder<W: EdgeWeight, T> {
     pub vertices: Vec<Vertex>,
 
@@ -350,6 +367,13 @@ pub struct GraphBuilder<W: EdgeWeight, T> {
     pub forward_edge_cell_offset: Vec<Index>,
     pub backward_edge_cell_offset: Vec<Index>,
     pub overlay_vertices: HashMap<SubVertex, Index>,
+}
+
+// hand-written: the derive would require `W: Default, T: Default` for an empty builder
+impl<W: EdgeWeight, T> Default for GraphBuilder<W, T> {
+    fn default() -> Self {
+        Graph::default().into()
+    }
 }
 
 impl<W: EdgeWeight, T> GraphBuilder<W, T> {
