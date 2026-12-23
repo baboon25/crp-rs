@@ -2,7 +2,7 @@ mod graph;
 
 pub use graph::*;
 
-use std::hash::{Hash, Hasher};
+use std::hash::Hash;
 
 use crate::{Index, TurnOrder};
 pub trait EdgeType {}
@@ -59,17 +59,11 @@ pub struct BackwardEdge<W: EdgeWeight> {
 }
 
 /// Models an entry or exit point in the graph.
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Hash, Eq)]
 pub struct SubVertex {
     original_id: Index,
     turn_order: TurnOrder,
     exit: bool,
-}
-
-impl Hash for SubVertex {
-    fn hash<H: Hasher>(&self, state: &mut H) {
-        self.hash_const().hash(state);
-    }
 }
 
 impl SubVertex {
