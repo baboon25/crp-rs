@@ -66,12 +66,6 @@ pub struct SubVertex {
     exit: bool,
 }
 
-impl SubVertex {
-    pub const fn hash_const(&self) -> Index {
-        (self.original_id << 8) | ((self.turn_order as usize) << 1) | self.exit as usize
-    }
-}
-
 pub struct VertexIdPair {
     pub original_vertex: Index,
     pub id: Index,
