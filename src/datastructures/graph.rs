@@ -8,7 +8,7 @@ use crate::{Count, PV};
 use super::*;
 
 #[derive(Debug, Default)]
-pub struct Graph<W: Weight, T> {
+pub struct Graph<W: EdgeWeight, T> {
     vertices: Vec<Vertex>,
 
     // edges
@@ -26,7 +26,7 @@ pub struct Graph<W: Weight, T> {
     overlay_vertices: HashMap<SubVertex, Index>,
 }
 
-impl<W: Weight + Default, T: Default> Graph<W, T> {
+impl<W: EdgeWeight + Default, T: Default> Graph<W, T> {
     pub fn builder() -> GraphBuilder<W, T> {
         GraphBuilder::new()
     }
@@ -34,7 +34,7 @@ impl<W: Weight + Default, T: Default> Graph<W, T> {
 
 // `Vec` indexing goes through the (non-const) `Index` trait, so the const fns below
 // index through `as_slice()` instead.
-impl<W: Weight, T> Graph<W, T> {
+impl<W: EdgeWeight, T> Graph<W, T> {
     #[inline]
     pub const fn count_vertices(&self) -> Count {
         // the last vertex is a sentinel
@@ -333,11 +333,11 @@ impl<W: Weight, T> Graph<W, T> {
 }
 
 #[derive(Debug, Default)]
-pub struct GraphBuilder<W: Weight, T> {
+pub struct GraphBuilder<W: EdgeWeight, T> {
     data: Graph<W, T>,
 }
 
-impl<W: Weight, T> Deref for GraphBuilder<W, T> {
+impl<W: EdgeWeight, T> Deref for GraphBuilder<W, T> {
     type Target = Graph<W, T>;
 
     fn deref(&self) -> &Self::Target {
@@ -345,13 +345,13 @@ impl<W: Weight, T> Deref for GraphBuilder<W, T> {
     }
 }
 
-impl<W: Weight, T> DerefMut for GraphBuilder<W, T> {
+impl<W: EdgeWeight, T> DerefMut for GraphBuilder<W, T> {
     fn deref_mut(&mut self) -> &mut Self::Target {
         &mut self.data
     }
 }
 
-impl<W: Weight + Default, T: Default> GraphBuilder<W, T> {
+impl<W: EdgeWeight + Default, T: Default> GraphBuilder<W, T> {
     pub fn new() -> Self {
         Default::default()
     }
@@ -417,7 +417,7 @@ mod tests {
     #[derive(Debug, Default)]
     struct Unit;
 
-    impl Weight for Unit {
+    impl EdgeWeight for Unit {
         fn calculate_weight(&self) -> f32 {
             0.0
         }

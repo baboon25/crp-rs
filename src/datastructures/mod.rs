@@ -7,7 +7,7 @@ use std::hash::{Hash, Hasher};
 use crate::{Index, TurnOrder};
 pub trait EdgeType {}
 
-pub trait Weight {
+pub trait EdgeWeight {
     fn calculate_weight(&self) -> f32;
 }
 
@@ -30,21 +30,21 @@ pub struct Vertex {
 }
 
 #[derive(Debug, Default)]
-pub struct EdgeAttributes<W: Weight> {
+pub struct EdgeAttributes<W: EdgeWeight> {
     pub length: u32,
     pub weight: W,
     max_height: f32,
 }
 
 #[derive(Debug, Default)]
-struct Edge<W: Weight> {
+struct Edge<W: EdgeWeight> {
     index: Index,
     attributes: EdgeAttributes<W>,
 }
 
 /// Model an outgoing edge of a vertex. The edge enters vertex @a head at @a entryPoint.
 #[derive(Debug, Default)]
-pub struct ForwardEdge<W: Weight> {
+pub struct ForwardEdge<W: EdgeWeight> {
     edge: Edge<W>,
     head: Index,
     entry_point: TurnOrder,
@@ -52,7 +52,7 @@ pub struct ForwardEdge<W: Weight> {
 
 /// Model an incoming edge of a vertex. The edge exits vertex @a tail at @a exitPoint.
 #[derive(Debug, Default)]
-pub struct BackwardEdge<W: Weight> {
+pub struct BackwardEdge<W: EdgeWeight> {
     edge: Edge<W>,
     tail: Index,
     exit_point: TurnOrder,
