@@ -1,5 +1,5 @@
-use crate::datastructures::{Graph, EdgeWeight};
-use crate::{Count, INVALID_ID, Index, MAX_WEIGHT, TurnCost, VertexIdPair, Weight};
+use crate::datastructures::{EdgeWeight, Entry, Graph, MinIdQueue};
+use crate::{Count, Index, MAX_WEIGHT, TurnCost, VertexIdPair, Weight};
 
 use super::{Query, QueryResult};
 
@@ -128,6 +128,14 @@ impl<W: EdgeWeight, T> Query for Dijkstra<'_, W, T> {
     /// `target` an outgoing edge.
     fn vertex_query(&mut self, source: Index, target: Index, metric_id: Index) -> QueryResult {
         let graph = self.graph;
+        debug_assert!(
+            graph.in_degree(source) > 0,
+            "source {source} has no incoming edge"
+        );
+        debug_assert!(
+            graph.out_degree(target) > 0,
+            "target {target} has no outgoing edge"
+        );
 
         let into_source = graph.backward_edge(graph.entry_offset(source));
         let source_edge = graph.exit_offset(into_source.tail) + into_source.exit_point as Index;
