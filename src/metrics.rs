@@ -204,10 +204,13 @@ fn turn_table_diffs<W: EdgeWeight, T: TurnCost>(
         if n == 0 || m == 0 {
             continue;
         }
-        // MAX_WEIGHT < i32::MAX, so costs and their differences fit into an i32
+        // turn costs are at most MAX_WEIGHT < i32::MAX, so costs and their
+        // differences fit into an i32
         let cost = |entry: Index, exit: Index| {
-            cost_function.turn_costs(graph.turn_type(v, entry as TurnOrder, exit as TurnOrder))
-                as i32
+            let costs =
+                cost_function.turn_costs(graph.turn_type(v, entry as TurnOrder, exit as TurnOrder));
+            debug_assert!(costs <= MAX_WEIGHT, "turn costs {costs} exceed MAX_WEIGHT");
+            costs as i32
         };
 
         let entry_diffs = (0..n)
@@ -336,7 +339,16 @@ mod tests {
     const COSTS_AT_3: [[Weight; 2]; 2] = [[7, 0], [0, 0]];
 
     fn fixture() -> Graph<NoWeight, TestTurn> {
-        let edges = [(0, 1, 1), (2, 1, 1), (1, 3, 1), (1, 4, 1), (1, 5, 1), (4, 3, 1), (3, 0, 1), (3, 2, 1)];
+        let edges = [
+            (0, 1, 1),
+            (2, 1, 1),
+            (1, 3, 1),
+            (1, 4, 1),
+            (1, 5, 1),
+            (4, 3, 1),
+            (3, 0, 1),
+            (3, 2, 1),
+        ];
         graph_from_edges(6, &edges, |v, entry, exit| {
             let (entry, exit) = (entry as usize, exit as usize);
             match v {
@@ -354,8 +366,16 @@ mod tests {
     /// Entry differences `[i][j]` and exit differences `[i][j]`, worked out by hand.
     fn expected_differences() -> [(Index, Vec<Vec<i32>>, Vec<Vec<i32>>); 2] {
         [
-            (1, vec![vec![0, 4], vec![3, 0]], vec![vec![0, 2, -1], vec![5, 0, 3], vec![2, 3, 0]]),
-            (3, vec![vec![0, 7], vec![0, 0]], vec![vec![0, 7], vec![0, 0]]),
+            (
+                1,
+                vec![vec![0, 4], vec![3, 0]],
+                vec![vec![0, 2, -1], vec![5, 0, 3], vec![2, 3, 0]],
+            ),
+            (
+                3,
+                vec![vec![0, 7], vec![0, 0]],
+                vec![vec![0, 7], vec![0, 0]],
+            ),
         ]
     }
 
@@ -364,13 +384,21 @@ mod tests {
             for (i, row) in entry.iter().enumerate() {
                 for (j, &expected) in row.iter().enumerate() {
                     let offset = i * entry.len() + j;
-                    assert_eq!(metric.max_entry_turn_table_diff(v, offset), expected, "entry ({i}, {j}) at {v}");
+                    assert_eq!(
+                        metric.max_entry_turn_table_diff(v, offset),
+                        expected,
+                        "entry ({i}, {j}) at {v}"
+                    );
                 }
             }
             for (i, row) in exit.iter().enumerate() {
                 for (j, &expected) in row.iter().enumerate() {
                     let offset = i * exit.len() + j;
-                    assert_eq!(metric.max_exit_turn_table_diff(v, offset), expected, "exit ({i}, {j}) at {v}");
+                    assert_eq!(
+                        metric.max_exit_turn_table_diff(v, offset),
+                        expected,
+                        "exit ({i}, {j}) at {v}"
+                    );
                 }
             }
         }
@@ -405,9 +433,12 @@ mod tests {
             ("0 1 1\n\n0\nx\n", "invalid turn-table differences"),
         ];
         for (input, message) in cases {
-            let error = Metric::<NoWeight, TestTurn>::read_from(input.as_bytes(), Box::new(DistanceFunction {}))
-                .err()
-                .unwrap_or_else(|| panic!("{input:?} was accepted"));
+            let error = Metric::<NoWeight, TestTurn>::read_from(
+                input.as_bytes(),
+                Box::new(DistanceFunction {}),
+            )
+            .err()
+            .unwrap_or_else(|| panic!("{input:?} was accepted"));
             assert_eq!(error.kind(), io::ErrorKind::InvalidData, "{input:?}");
             assert!(error.to_string().contains(message), "{input:?}: {error}");
         }
