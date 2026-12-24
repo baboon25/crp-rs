@@ -1,4 +1,6 @@
-use crate::datastructures::{BackwardEdge, Edge, EdgeAttributes, ForwardEdge, Graph, GraphBuilder, Vertex, EdgeWeight};
+use crate::datastructures::{
+    BackwardEdge, Edge, EdgeAttributes, EdgeWeight, ForwardEdge, Graph, GraphBuilder, Vertex,
+};
 use crate::{Index, TurnOrder};
 
 /// Builds the adjacency arrays for `n` vertices from `(tail, head, attributes)` edges,
@@ -52,18 +54,23 @@ where
         })
         .collect();
 
-    let mut forward_edges: Vec<ForwardEdge<W>> =
-        edges.iter().map(|_| Default::default()).collect();
+    let mut forward_edges: Vec<ForwardEdge<W>> = edges.iter().map(|_| Default::default()).collect();
     let mut backward_edges: Vec<BackwardEdge<W>> =
         edges.iter().map(|_| Default::default()).collect();
     for (i, (tail, head, attributes)) in edges.iter().cloned().enumerate() {
         backward_edges[first_in[head] + entry_point[i]] = BackwardEdge {
-            edge: Edge { index: i, attributes: attributes.clone().into() },
+            edge: Edge {
+                index: i,
+                attributes: attributes.clone().into(),
+            },
             tail,
             exit_point: exit_point[i] as TurnOrder,
         };
         forward_edges[first_out[tail] + exit_point[i]] = ForwardEdge {
-            edge: Edge { index: i, attributes: attributes.into() },
+            edge: Edge {
+                index: i,
+                attributes: attributes.into(),
+            },
             head,
             entry_point: entry_point[i] as TurnOrder,
         };
