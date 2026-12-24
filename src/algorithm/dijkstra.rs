@@ -153,6 +153,7 @@ mod query_tests {
     use super::*;
     use crate::metrics::{DistanceFunction, HopFunction};
 
+    use crate::TurnOrder;
     use crate::utils::graph_from_edges;
 
     /// Edge data for tests: cost functions read `EdgeAttributes::length` instead.
@@ -273,6 +274,105 @@ mod query_tests {
                         })
                         .sum();
                     assert_eq!(length, expected, "{s} -> {t}: {:?}", route.path);
+                }
+            }
+        }
+    }
+
+    /// Oracle with turns: Bellman-Ford over the edges, where a state is "edge `e` was
+    /// just traversed". Turning at `s` and `t` is free, as for `Dijkstra`; entry and
+    /// exit points follow the list order, as in `graph_from_edges`.
+    fn shortest_distance_with_turns(
+        n: usize,
+        edges: &[(Index, Index, u32)],
+        turn: impl Fn(Index, TurnOrder, TurnOrder) -> TestTurn,
+        s: Index,
+        t: Index,
+    ) -> Option<u64> {
+        if s == t {
+            return Some(0);
+        }
+        let rank = |i: usize, at: fn(&(Index, Index, u32)) -> Index| {
+            edges[..i].iter().filter(|e| at(e) == at(&edges[i])).count() as TurnOrder
+        };
+        let entry: Vec<_> = (0..edges.len()).map(|i| rank(i, |e| e.1)).collect();
+        let exit: Vec<_> = (0..edges.len()).map(|i| rank(i, |e| e.0)).collect();
+
+        let mut dist: Vec<Option<u64>> = edges
+            .iter()
+            .map(|&(tail, _, length)| (tail == s).then_some(length as u64))
+            .collect();
+        for _ in 0..=edges.len() * n {
+            let mut changed = false;
+            for (e, &(_, via, _)) in edges.iter().enumerate() {
+                let Some(dist_e) = dist[e] else { continue };
+                for (f, &(tail, _, length)) in edges.iter().enumerate() {
+                    if tail != via {
+                        continue;
+                    }
+                    let costs = match turn(via, entry[e], exit[f]) {
+                        _ if via == s || via == t => 0,
+                        TestTurn::Free => 0,
+                        TestTurn::Costs(costs) => costs as u64,
+                        TestTurn::Forbidden => continue,
+                    };
+                    let new_dist = dist_e + costs + length as u64;
+                    if dist[f].is_none_or(|d| new_dist < d) {
+                        dist[f] = Some(new_dist);
+                        changed = true;
+                    }
+                }
+            }
+            if !changed {
+                break;
+            }
+        }
+        (0..edges.len())
+            .filter(|&e| edges[e].1 == t)
+            .filter_map(|e| dist[e])
+            .min()
+    }
+
+    #[test]
+    fn finds_the_shortest_route_with_turn_costs_on_random_graphs() {
+        let mut rnd = xorshift(0x2545_F491_4F6C_DD1D);
+        for _ in 0..50 {
+            let n = 2 + (rnd() % 7) as usize;
+            let edges: Vec<_> = (0..rnd() % (3 * n as u64))
+                .map(|_| {
+                    let tail = (rnd() % n as u64) as usize;
+                    let head = (rnd() % n as u64) as usize;
+                    (tail, head, 1 + (rnd() % 20) as u32)
+                })
+                .collect();
+            // half the turns free, the rest costly or forbidden; a turn's type depends
+            // only on (vertex, entry, exit), so graph and oracle agree on it
+            let seed = rnd();
+            let turn = move |v: Index, entry: TurnOrder, exit: TurnOrder| {
+                let mut h = xorshift(seed ^ ((v as u64) << 16 | (entry as u64) << 8 | exit as u64));
+                match h() % 10 {
+                    0..5 => TestTurn::Free,
+                    5..8 => TestTurn::Costs(1 + (h() % 10) as Weight),
+                    _ => TestTurn::Forbidden,
+                }
+            };
+            let graph: TestGraph = graph_from_edges(n, &edges, turn);
+            let metrics = distance_metric(&graph);
+            let mut dijkstra = Dijkstra::new(&graph, &metrics);
+
+            for s in (0..n).filter(|&s| graph.in_degree(s) > 0) {
+                for t in (0..n).filter(|&t| graph.out_degree(t) > 0) {
+                    let route = dijkstra.vertex_query(s, t, 0);
+                    let expected = shortest_distance_with_turns(n, &edges, turn, s, t);
+
+                    let Some(expected) = expected else {
+                        assert_eq!(route.path_weight, MAX_WEIGHT, "{s} -> {t}: {edges:?}");
+                        assert!(route.path.is_empty(), "{s} -> {t} is unreachable");
+                        continue;
+                    };
+                    assert_eq!(route.path_weight as u64, expected, "{s} -> {t}: {edges:?}");
+                    assert_eq!(route.path.first(), Some(&s));
+                    assert_eq!(route.path.last(), Some(&t));
                 }
             }
         }
