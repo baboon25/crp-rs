@@ -3,20 +3,27 @@ use std::io::{self, BufRead, Write};
 use std::str::FromStr;
 
 use crate::datastructures::{EdgeAttributes, EdgeWeight, Graph, OverlayGraph, OverlayWeights};
-use crate::{Index, TurnOrder, Weight};
+use crate::{Index, MAX_WEIGHT, TurnOrder, Weight};
 
+/// A turn type that knows what taking the turn costs.
 pub trait TurnCost {
+    /// The costs of taking this turn, at most [`MAX_WEIGHT`](crate::MAX_WEIGHT);
+    /// `MAX_WEIGHT` forbids the turn.
     fn turn_costs(&self) -> Weight;
 }
 
 /// Computes the weight of an edge from its attributes, and the costs of a turn.
 pub trait CostFunction<W: EdgeWeight, T: TurnCost> {
+    /// The weight of an edge with `attributes`.
     fn weight(&self, attributes: &EdgeAttributes<W>) -> Weight;
 
+    /// The costs of a turn of type `cost`, at most [`MAX_WEIGHT`](crate::MAX_WEIGHT);
+    /// `MAX_WEIGHT` forbids the turn. Defaults to the turn type's own costs.
     fn turn_costs(&self, cost: &T) -> Weight {
         cost.turn_costs()
     }
 }
+
 /// The length of a path.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct DistanceFunction {}
