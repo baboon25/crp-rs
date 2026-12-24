@@ -114,32 +114,28 @@ impl<W: EdgeWeight, T: TurnCost> Metric<W, T> {
     }
 
     /// Writes the precomputed data, without the cost function: a header line with the
-    /// three lengths, then the cell weights, the per-vertex turn-table offsets (entry
-    /// offset in the low and exit offset in the high 16 bits) and the differences, one
-    /// space-separated line each.
+    /// number of weights, vertices and differences, then the cell weights, the
+    /// per-vertex turn-table offsets (entry offset, then exit offset) and the
+    /// differences, one space-separated line each.
+    ///
+    /// Unlike the original, the offsets are not packed into 16 bits each, so there is
+    /// no limit on the number of differences.
     pub fn write_to(&self, mut writer: impl Write) -> io::Result<()> {
-        let packed_offsets = self
+        let offsets: Vec<Index> = self
             .turn_table_offsets
             .iter()
-            .map(|&(entry, exit)| {
-                if entry > 0xFFFF || exit > 0xFFFF {
-                    return Err(invalid_data(
-                        "a turn-table offset does not fit into 16 bits".into(),
-                    ));
-                }
-                Ok(entry | exit << 16)
-            })
-            .collect::<io::Result<Vec<_>>>()?;
+            .flat_map(|&(entry, exit)| [entry, exit])
+            .collect();
 
         writeln!(
             writer,
             "{} {} {}",
             self.weights().len(),
-            packed_offsets.len(),
+            self.turn_table_offsets.len(),
             self.turn_table_diffs.len()
         )?;
         write_line(&mut writer, self.weights())?;
-        write_line(&mut writer, &packed_offsets)?;
+        write_line(&mut writer, &offsets)?;
         write_line(&mut writer, &self.turn_table_diffs)
     }
 
@@ -165,10 +161,10 @@ impl<W: EdgeWeight, T: TurnCost> Metric<W, T> {
 
         let weights: Vec<Weight> =
             parse_line_of(&next_line("cell weights")?, "cell weights", weight_count)?;
-        let packed_offsets: Vec<Index> = parse_line_of(
+        let offsets: Vec<Index> = parse_line_of(
             &next_line("turn-table offsets")?,
             "turn-table offsets",
-            vertex_count,
+            2 * vertex_count,
         )?;
         let turn_table_diffs: Vec<i32> = parse_line_of(
             &next_line("turn-table differences")?,
@@ -179,9 +175,11 @@ impl<W: EdgeWeight, T: TurnCost> Metric<W, T> {
         Ok(Self {
             cost_function,
             weights: OverlayWeights::from(weights),
-            turn_table_offsets: packed_offsets
-                .into_iter()
-                .map(|packed| (packed & 0xFFFF, packed >> 16))
+            turn_table_offsets: offsets
+                .as_chunks::<2>()
+                .0
+                .iter()
+                .map(|&[entry, exit]| (entry, exit))
                 .collect(),
             turn_table_diffs,
         })
@@ -424,13 +422,27 @@ mod tests {
     }
 
     #[test]
+    fn offsets_beyond_16_bits_read_back_unchanged() {
+        let graph = fixture();
+        let mut metric = distance_metric(&graph);
+        metric.turn_table_offsets[0] = (70_000, 1 << 40);
+        let mut text = Vec::new();
+        metric.write_to(&mut text).unwrap();
+
+        let read: Metric<NoWeight, TestTurn> =
+            Metric::read_from(text.as_slice(), Box::new(DistanceFunction {})).unwrap();
+
+        assert_eq!(read.turn_table_offsets, metric.turn_table_offsets);
+    }
+
+    #[test]
     fn rejects_malformed_input() {
         let cases = [
             ("", "missing header"),
             ("0 1\n", "instead of 3"),
             ("0 1 0\n\n", "missing turn-table offsets"),
-            ("0 2 0\n\n0\n\n", "expected 2 turn-table offsets"),
-            ("0 1 1\n\n0\nx\n", "invalid turn-table differences"),
+            ("0 2 0\n\n0 0\n\n", "expected 4 turn-table offsets"),
+            ("0 1 1\n\n0 0\nx\n", "invalid turn-table differences"),
         ];
         for (input, message) in cases {
             let error = Metric::<NoWeight, TestTurn>::read_from(
