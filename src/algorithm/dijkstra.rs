@@ -60,7 +60,7 @@ impl<W: EdgeWeight, T> Query for Dijkstra<'_, W, T> {
         };
         self.queue.push(s_id, 0, s);
 
-        // (weight, entry point) of the best path to `t` found so far
+        // (weight, entry point) of the shortest path to `t`
         let mut best: Option<(Weight, Index)> = None;
 
         while let Some(Entry {
@@ -68,11 +68,11 @@ impl<W: EdgeWeight, T> Query for Dijkstra<'_, W, T> {
         }) = self.queue.pop()
         {
             let dist_u = self.dist[u_id];
-            if best.is_some_and(|(weight, _)| dist_u > weight) {
-                break;
-            }
-            if u == t && best.is_none_or(|(weight, _)| dist_u < weight) {
+            // keys are popped in increasing order, so the first entry point of `t`
+            // popped is the end of a shortest path
+            if u == t {
                 best = Some((dist_u, u_id));
+                break;
             }
 
             let entry_point = graph.entry_order(u, u_id);
