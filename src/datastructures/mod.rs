@@ -1,5 +1,7 @@
 mod graph;
+mod min_id_queue;
 pub use graph::*;
+pub(crate) use min_id_queue::{Entry, MinIdQueue};
 
 use std::hash::Hash;
 
