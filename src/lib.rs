@@ -1,9 +1,11 @@
 mod algorithm;
 mod datastructures;
+mod metrics;
 pub(crate) mod utils;
 
 pub use algorithm::*;
 pub use datastructures::*;
+pub use metrics::*;
 
 pub type Index = usize;
 pub type Weight = u32;

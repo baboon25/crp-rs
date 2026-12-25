@@ -2,12 +2,13 @@ use crate::datastructures::{EdgeWeight, Entry, Graph, MinIdQueue};
 use crate::{Count, Index, MAX_WEIGHT, TurnCost, VertexIdPair, Weight};
 
 use super::{Query, QueryResult};
+use crate::metrics::Metric;
 
 /// Plain Dijkstra on the turn-aware graph. Search states are entry points
 /// (backward edge ids), so turn costs can be charged when leaving a vertex.
-pub struct Dijkstra<'a, W: EdgeWeight, T> {
+pub struct Dijkstra<'a, W: EdgeWeight, T: TurnCost> {
     graph: &'a Graph<W, T>,
-    metrics: &'a [Metric],
+    metrics: &'a [Metric<W, T>],
     dist: Vec<Weight>,
     /// The query in which `dist` and `parent` of an entry point were last set.
     round: Vec<Count>,
@@ -17,8 +18,8 @@ pub struct Dijkstra<'a, W: EdgeWeight, T> {
     queue: MinIdQueue<Index>,
 }
 
-impl<'a, W: EdgeWeight, T> Dijkstra<'a, W, T> {
-    pub fn new(graph: &'a Graph<W, T>, metrics: &'a [Metric]) -> Self {
+impl<'a, W: EdgeWeight, T: TurnCost> Dijkstra<'a, W, T> {
+    pub fn new(graph: &'a Graph<W, T>, metrics: &'a [Metric<W, T>]) -> Self {
         let edge_count = graph.count_edges();
         Self {
             graph,
@@ -32,7 +33,7 @@ impl<'a, W: EdgeWeight, T> Dijkstra<'a, W, T> {
     }
 }
 
-impl<W: EdgeWeight, T> Query for Dijkstra<'_, W, T> {
+impl<W: EdgeWeight, T: TurnCost> Query for Dijkstra<'_, W, T> {
     /// Shortest path from the head of forward edge `source_edge` to the tail of
     /// backward edge `target_edge`.
     fn edge_query(
