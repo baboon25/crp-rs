@@ -292,9 +292,9 @@ mod tests {
                 assert!(partition.cell(level, vertex) < partition.cell_count(level));
             }
         }
-        // 21402 = 0b10_10011_10011010: cells 154, 19 and 2 on levels 0, 1 and 2
-        assert_eq!(partition.cell_number(0), 21402);
-        assert_eq!([0, 1, 2].map(|l| partition.cell(l, 0)), [154, 19, 2]);
+        // 1852 = 0b00_00111_00111100: cells 60, 7 and 0 on levels 0, 1 and 2
+        assert_eq!(partition.cell_number(0), 1852);
+        assert_eq!([0, 1, 2].map(|l| partition.cell(l, 0)), [60, 7, 0]);
     }
 
     #[test]

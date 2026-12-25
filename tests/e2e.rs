@@ -5,8 +5,10 @@
 //! Written test-first against the intended public API, which mirrors the reference
 //! implementation. It does not compile until that API exists.
 //!
-//! Fixtures in `tests/fixtures/karlsruhe/`, copied from the reference's `examples/karlsruhe/`:
-//! `karlsruhe.osm.bz2` (the map) and `karlsruhe.mlp` (its multi-level partition).
+//! Fixtures in `examples/karlsruhe/`: `karlsruhe.osm.bz2` (the map), copied from the
+//! reference's `examples/karlsruhe/`, and `karlsruhe.mlp` (its multi-level partition), made
+//! with `examples/partition_osm.rs`. The reference's partition fits only the vertex numbering
+//! of its own parser.
 
 use std::path::PathBuf;
 
