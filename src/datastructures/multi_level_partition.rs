@@ -162,6 +162,10 @@ impl MultiLevelPartition {
     fn field(&self, level: Index) -> (u32, PV) {
         let shift = self.pv_offsets[level] as u32;
         let width = self.pv_offsets[level + 1] as u32 - shift;
+        if width == 0 {
+            // one cell: no bits, so the cell is always 0 (and shift could be 64)
+            return (0, 0);
+        }
         let mask = 1u64.checked_shl(width).map_or(PV::MAX, |bit| bit - 1);
         (shift, mask)
     }
@@ -245,6 +249,21 @@ mod tests {
         let mut partition = MultiLevelPartition::new(vec![usize::MAX], 1);
         partition.set_cell(0, 0, usize::MAX - 1);
         assert_eq!(partition.cell(0, 0), usize::MAX - 1);
+    }
+
+    #[test]
+    fn a_one_cell_level_above_all_64_bits_is_always_cell_0() {
+        let mut partition = MultiLevelPartition::new(vec![usize::MAX, 1], 1);
+        partition.set_cell(0, 0, usize::MAX - 1);
+        partition.set_cell(1, 0, 0);
+
+        assert_eq!(partition.cell(0, 0), usize::MAX - 1);
+        assert_eq!(partition.cell(1, 0), 0);
+
+        let mut text = Vec::new();
+        partition.write_to(&mut text).unwrap();
+        let read = MultiLevelPartition::read_from(text.as_slice()).unwrap();
+        assert_eq!(read.cell(1, 0), 0);
     }
 
     #[test]
