@@ -29,7 +29,7 @@ impl LevelInfo {
         let mask = PV::MAX
             .checked_shl(self.offset[l] as u32)
             .map_or(PV::MAX, |high_bits| !high_bits);
-        ((cell_number & mask) >> self.offset[l - 1]) as Index
+        checked_shr(cell_number & mask, self.offset[l - 1]) as Index
     }
 
     /// Returns the highest level on which the cell numbers `c1` and `c2` name
@@ -43,7 +43,7 @@ impl LevelInfo {
 
         (1..self.offset.len())
             .rev()
-            .find(|&l| diff >> self.offset[l - 1] > 0)
+            .find(|&l| checked_shr(diff, self.offset[l - 1]) > 0)
             .unwrap_or(0)
     }
 
@@ -51,7 +51,7 @@ impl LevelInfo {
     #[inline]
     pub fn truncate_to_level(&self, cell_number: PV, l: Index) -> PV {
         debug_assert!(0 < l && l <= self.level_count());
-        cell_number >> self.offset[l - 1]
+        checked_shr(cell_number, self.offset[l - 1])
     }
 
     #[inline]
@@ -63,6 +63,13 @@ impl LevelInfo {
     pub fn offsets(&self) -> &[u8] {
         &self.offset
     }
+}
+
+/// `value >> bits`, but 0 when `bits` is 64. A one-cell level above a full 64 bits
+/// starts at offset 64, where a plain shift would overflow.
+#[inline]
+fn checked_shr(value: PV, bits: u8) -> PV {
+    value.checked_shr(bits as u32).unwrap_or_default()
 }
 
 #[cfg(test)]
@@ -118,6 +125,16 @@ mod tests {
 
         assert_eq!(info.highest_differing_level(0b000, 0b001), 1);
         assert_eq!(info.highest_differing_level(0b000, 0b100), 3);
+    }
+
+    #[test]
+    fn a_one_cell_level_above_all_64_bits_never_differs() {
+        // level 1 uses all 64 bits, so level 2 starts at offset 64
+        let info = LevelInfo::new(vec![0, 64, 64]);
+
+        assert_eq!(info.highest_differing_level(0, PV::MAX), 1);
+        assert_eq!(info.truncate_to_level(PV::MAX, 2), 0);
+        assert_eq!(info.cell_number_on_level(2, PV::MAX), 0);
     }
 
     #[test]
