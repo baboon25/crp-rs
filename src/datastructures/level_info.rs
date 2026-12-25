@@ -1,7 +1,8 @@
 use crate::{Count, Index, PV};
 
 /// Where each level of the overlay graph lies in a cell number. Levels are counted
-/// from 1; level 0 is the graph itself. Level `l` occupies the bits
+/// from 1; level 0 is the graph itself and has no cells, so it is not a valid
+/// argument for the methods that take a level. Level `l` occupies the bits
 /// `offset[l - 1]..offset[l]` of a cell number.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct LevelInfo {
@@ -9,6 +10,10 @@ pub struct LevelInfo {
 }
 
 impl LevelInfo {
+    /// Creates the layout from the bit offsets of the levels, as
+    /// [`MultiLevelPartition::pv_offsets`](super::MultiLevelPartition::pv_offsets)
+    /// gives them. The offsets are trusted, not checked: they start at 0, never
+    /// decrease, and end at most at 64.
     pub fn new(offset: Vec<u8>) -> Self {
         Self { offset }
     }
