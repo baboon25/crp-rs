@@ -1,8 +1,10 @@
 use crate::{Index, Weight};
 
 mod dijkstra;
+mod path_unpacker;
 
 pub use dijkstra::*;
+pub use path_unpacker::*;
 
 /// The result of a [`Query`].
 pub struct QueryResult {
