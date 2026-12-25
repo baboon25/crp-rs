@@ -83,6 +83,14 @@ impl Coordinate {
     pub(crate) const fn new(lat: f32, lon: f32) -> Self {
         Self { lat, lon }
     }
+
+    pub const fn lat(&self) -> f32 {
+        self.lat
+    }
+
+    pub const fn lon(&self) -> f32 {
+        self.lon
+    }
 }
 
 /// A vertex in the adjacency-array representation. Outgoing edges of vertex `u` are
