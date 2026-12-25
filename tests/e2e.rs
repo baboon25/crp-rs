@@ -10,12 +10,12 @@
 
 use std::path::PathBuf;
 
-use crp_rs::{MAX_WEIGHT, Query};
 use crp_rs::algorithm::{CrpQuery, Dijkstra};
 use crp_rs::datastructures::MultiLevelPartition;
 use crp_rs::io::parse_osm;
 use crp_rs::metrics::{DistanceFunction, HopFunction, Metric, TimeFunction};
 use crp_rs::precalculation::precalculate;
+use crp_rs::{MAX_WEIGHT, Query};
 
 fn fixture(name: &str) -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -72,11 +72,22 @@ fn user_gets_the_shortest_route_between_two_places_in_karlsruhe() {
             );
 
             if route.path_weight == MAX_WEIGHT {
-                assert!(route.path.is_empty(), "{metric}: {from} -> {to} is unreachable, but has a route");
+                assert!(
+                    route.path.is_empty(),
+                    "{metric}: {from} -> {to} is unreachable, but has a route"
+                );
                 continue;
             }
-            assert_eq!(route.path.first(), Some(&from), "{metric}: route {from} -> {to} starts elsewhere");
-            assert_eq!(route.path.last(), Some(&to), "{metric}: route {from} -> {to} ends elsewhere");
+            assert_eq!(
+                route.path.first(),
+                Some(&from),
+                "{metric}: route {from} -> {to} starts elsewhere"
+            );
+            assert_eq!(
+                route.path.last(),
+                Some(&to),
+                "{metric}: route {from} -> {to} ends elsewhere"
+            );
             for leg in route.path.windows(2) {
                 assert!(
                     graph.has_edge(leg[0], leg[1]),

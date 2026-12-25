@@ -1,11 +1,19 @@
 use crate::{Index, Weight};
 
-pub struct QueryResult{
+/// The result of a [`Query`].
+pub struct QueryResult {
+    /// The vertices of the shortest path, from source to target; empty if there is none.
     pub path: Vec<Index>,
-    pub path_weight: Weight
+    /// The weight of the path, or [`MAX_WEIGHT`](crate::MAX_WEIGHT) if there is none.
+    pub path_weight: Weight,
 }
 
-pub trait Query{
-    fn edge_query(source_id: Index, target_id: Index, metric_id: Index) -> QueryResult;
-    fn vertex_query(source_id: Index, target_id: Index, metric_id: Index) -> QueryResult;
+pub trait Query {
+    /// Computes the shortest path from the edge `source_id` to the edge `target_id`,
+    /// using the metric `metric_id` as cost function.
+    fn edge_query(&mut self, source_id: Index, target_id: Index, metric_id: Index) -> QueryResult;
+    /// Computes the shortest path from the vertex `source_id` to the vertex `target_id`,
+    /// using the metric `metric_id` as cost function.
+    fn vertex_query(&mut self, source_id: Index, target_id: Index, metric_id: Index)
+    -> QueryResult;
 }
