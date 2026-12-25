@@ -2,7 +2,9 @@ use std::collections::HashMap;
 use std::io::{self, BufRead, Write};
 use std::str::FromStr;
 
-use crate::datastructures::{EdgeAttributes, EdgeWeight, Graph, OverlayGraph, OverlayWeights};
+use crate::datastructures::{
+    EdgeAttributes, EdgeWeight, Graph, OverlayGraph, OverlayWeights, StreetType,
+};
 use crate::{Index, MAX_WEIGHT, TurnOrder, Weight};
 
 /// A turn type that knows what taking the turn costs.
@@ -43,6 +45,48 @@ impl<W: EdgeWeight, T: TurnCost> CostFunction<W, T> for HopFunction {
     #[inline]
     fn weight(&self, _attributes: &EdgeAttributes<W>) -> Weight {
         1
+    }
+}
+
+/// The travel time along a path in seconds, at each road's speed limit, or a typical
+/// speed for its street type where the limit is unknown.
+#[derive(Debug, Default, Clone, Copy)]
+pub struct TimeFunction;
+
+impl TimeFunction {
+    /// The typical speed in km/h on a road of `street_type`.
+    const fn default_speed(street_type: StreetType) -> u8 {
+        match street_type {
+            StreetType::Motorway => 100,
+            StreetType::Trunk => 85,
+            StreetType::Primary => 70,
+            StreetType::Secondary => 60,
+            StreetType::Tertiary => 50,
+            StreetType::Unclassified => 40,
+            StreetType::Residential => 20,
+            StreetType::Service => 5,
+            StreetType::MotorwayLink => 60,
+            StreetType::TrunkLink => 60,
+            StreetType::PrimaryLink => 55,
+            StreetType::SecondaryLink => 50,
+            StreetType::TertiaryLink => 40,
+            StreetType::LivingStreet => 5,
+            StreetType::Road => 50,
+            StreetType::Invalid => 30,
+        }
+    }
+}
+
+impl<W: EdgeWeight, T: TurnCost> CostFunction<W, T> for TimeFunction {
+    #[inline]
+    fn weight(&self, attributes: &EdgeAttributes<W>) -> Weight {
+        let speed = match attributes.speed {
+            0 => Self::default_speed(attributes.street_type),
+            speed => speed,
+        };
+        // meters at km/h, in seconds
+        let seconds = 3.6 * attributes.length as f32 / speed as f32;
+        (seconds as Weight).min(MAX_WEIGHT)
     }
 }
 
@@ -454,5 +498,34 @@ mod tests {
             assert_eq!(error.kind(), io::ErrorKind::InvalidData, "{input:?}");
             assert!(error.to_string().contains(message), "{input:?}: {error}");
         }
+    }
+
+    fn travel_time(length: u32, speed: u8, street_type: StreetType) -> Weight {
+        let attributes = EdgeAttributes::<NoWeight> {
+            length,
+            speed,
+            street_type,
+            ..Default::default()
+        };
+        CostFunction::<NoWeight, TestTurn>::weight(&TimeFunction, &attributes)
+    }
+
+    #[test]
+    fn travel_time_uses_the_speed_limit() {
+        // 1 km at 120 km/h is 30 s, whatever the street type says
+        assert_eq!(travel_time(1000, 120, StreetType::Residential), 30);
+    }
+
+    #[test]
+    fn travel_time_without_a_speed_limit_uses_the_street_type() {
+        assert_eq!(travel_time(1000, 0, StreetType::Motorway), 36);
+        assert_eq!(travel_time(1000, 0, StreetType::Residential), 180);
+        assert_eq!(travel_time(1000, 0, StreetType::Invalid), 120);
+    }
+
+    #[test]
+    fn travel_time_is_bounded_by_max_weight() {
+        assert_eq!(travel_time(u32::MAX, 1, StreetType::Road), MAX_WEIGHT);
+        assert_eq!(travel_time(0, 0, StreetType::Service), 0);
     }
 }
