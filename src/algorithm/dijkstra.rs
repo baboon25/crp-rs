@@ -189,10 +189,7 @@ mod query_tests {
     type TestGraph = Graph<NoWeight, TestTurn>;
 
     fn distance_metric(graph: &TestGraph) -> Vec<Metric<NoWeight, TestTurn>> {
-        vec![Metric::without_overlay(
-            graph,
-            Box::new(DistanceFunction {}),
-        )]
+        vec![Metric::without_overlay(graph, Box::new(DistanceFunction))]
     }
 
     /// Deterministic pseudo-random numbers (xorshift64).
@@ -434,8 +431,8 @@ mod query_tests {
         let edges = [(0, 1, 1), (1, 2, 1), (0, 2, 10), (3, 0, 1), (2, 3, 1)];
         let graph: TestGraph = graph_from_edges(4, &edges, |_, _, _| TestTurn::Free);
         let metrics = vec![
-            Metric::without_overlay(&graph, Box::new(DistanceFunction {})),
-            Metric::without_overlay(&graph, Box::new(HopFunction {})),
+            Metric::without_overlay(&graph, Box::new(DistanceFunction)),
+            Metric::without_overlay(&graph, Box::new(HopFunction)),
         ];
         let mut dijkstra = Dijkstra::new(&graph, &metrics);
 
