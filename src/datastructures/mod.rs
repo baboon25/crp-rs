@@ -1,6 +1,7 @@
 mod graph;
-
+mod min_id_queue;
 pub use graph::*;
+pub(crate) use min_id_queue::{Entry, MinIdQueue};
 
 use std::hash::Hash;
 
@@ -22,40 +23,50 @@ pub struct Coordinate {
 /// `backward_edges[first_in(u)..first_in(u + 1)]`. The last vertex is a sentinel.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct Vertex {
-    turn_table_ptr: Index,
-    first_out: Index,
-    first_in: Index,
-    pv_ptr: Index,
-    coord: Coordinate,
+    pub(crate) turn_table_ptr: Index,
+    pub(crate) first_out: Index,
+    pub(crate) first_in: Index,
+    pub(crate) pv_ptr: Index,
+    pub(crate) coord: Coordinate,
 }
 
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Clone)]
 pub struct EdgeAttributes<W: EdgeWeight> {
     pub length: u32,
     pub weight: W,
-    max_height: f32,
+    pub(crate) max_height: f32,
+}
+
+/// An edge of the given length, with default values for everything else.
+impl<W: EdgeWeight + Default> From<u32> for EdgeAttributes<W> {
+    fn from(length: u32) -> Self {
+        Self {
+            length,
+            ..Default::default()
+        }
+    }
 }
 
 #[derive(Debug, Default)]
-struct Edge<W: EdgeWeight> {
-    index: Index,
-    attributes: EdgeAttributes<W>,
+pub(crate) struct Edge<W: EdgeWeight> {
+    pub(crate) index: Index,
+    pub(crate) attributes: EdgeAttributes<W>,
 }
 
 /// Model an outgoing edge of a vertex. The edge enters vertex @a head at @a entryPoint.
 #[derive(Debug, Default)]
 pub struct ForwardEdge<W: EdgeWeight> {
-    edge: Edge<W>,
-    head: Index,
-    entry_point: TurnOrder,
+    pub(crate) edge: Edge<W>,
+    pub(crate) head: Index,
+    pub(crate) entry_point: TurnOrder,
 }
 
 /// Model an incoming edge of a vertex. The edge exits vertex @a tail at @a exitPoint.
 #[derive(Debug, Default)]
 pub struct BackwardEdge<W: EdgeWeight> {
-    edge: Edge<W>,
-    tail: Index,
-    exit_point: TurnOrder,
+    pub(crate) edge: Edge<W>,
+    pub(crate) tail: Index,
+    pub(crate) exit_point: TurnOrder,
 }
 
 /// Models an entry or exit point in the graph.
@@ -66,6 +77,7 @@ pub struct SubVertex {
     exit: bool,
 }
 
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct VertexIdPair {
     pub original_vertex: Index,
     pub id: Index,
