@@ -152,6 +152,78 @@ impl<W: EdgeWeight, T> Graph<W, T> {
         self.cell_numbers = cell_numbers;
     }
 
+    /// Renumbers the vertices so that the vertices of each cell are consecutive, with the
+    /// cells in the order of [`set_cell_numbers`](Self::set_cell_numbers), and records
+    /// where each cell's edges start. Within a cell, vertices keep their order, and every
+    /// vertex keeps its edges, turn table and cell. Returns the new id of every vertex,
+    /// by old id.
+    ///
+    /// Needs the cell numbers, but must run before the overlay mapping is set.
+    pub fn sort_vertices_by_cell_number(&mut self) -> Vec<Index> {
+        debug_assert!(
+            self.overlay_vertices.is_empty(),
+            "the overlay mapping names vertices by their old ids"
+        );
+        let n = self.count_vertices();
+        let mut cells: Vec<Vec<Index>> = vec![Vec::new(); self.cell_numbers.len()];
+        for v in 0..n {
+            cells[self.vertices[v].pv_ptr].push(v);
+        }
+        let mut new_id = vec![0; n];
+        for (new, &old) in cells.iter().flatten().enumerate() {
+            new_id[old] = new;
+        }
+
+        let mut old_forward: Vec<Option<ForwardEdge<W>>> = std::mem::take(&mut self.forward_edges)
+            .into_iter()
+            .map(Some)
+            .collect();
+        let mut old_backward: Vec<Option<BackwardEdge<W>>> =
+            std::mem::take(&mut self.backward_edges)
+                .into_iter()
+                .map(Some)
+                .collect();
+        let sentinel = self.vertices[n];
+        let mut vertices = Vec::with_capacity(n + 1);
+        self.forward_edge_cell_offset = Vec::with_capacity(cells.len());
+        self.backward_edge_cell_offset = Vec::with_capacity(cells.len());
+        self.max_edges_in_cell = 0;
+        for cell in &cells {
+            let (first_forward, first_backward) =
+                (self.forward_edges.len(), self.backward_edges.len());
+            self.forward_edge_cell_offset.push(first_forward);
+            self.backward_edge_cell_offset.push(first_backward);
+            for &old in cell {
+                let (out_edges, in_edges) = (
+                    self.vertices[old].first_out..self.vertices[old + 1].first_out,
+                    self.vertices[old].first_in..self.vertices[old + 1].first_in,
+                );
+                vertices.push(Vertex {
+                    first_out: self.forward_edges.len(),
+                    first_in: self.backward_edges.len(),
+                    ..self.vertices[old]
+                });
+                for e in out_edges {
+                    let mut edge = old_forward[e].take().unwrap();
+                    edge.head = new_id[edge.head];
+                    self.forward_edges.push(edge);
+                }
+                for e in in_edges {
+                    let mut edge = old_backward[e].take().unwrap();
+                    edge.tail = new_id[edge.tail];
+                    self.backward_edges.push(edge);
+                }
+            }
+            self.max_edges_in_cell = self
+                .max_edges_in_cell
+                .max(self.forward_edges.len() - first_forward)
+                .max(self.backward_edges.len() - first_backward);
+        }
+        vertices.push(sentinel);
+        self.vertices = vertices;
+        new_id
+    }
+
     pub fn set_overlay_mapping(&mut self, overlay_vertices: HashMap<SubVertex, Index>) {
         self.overlay_vertices = overlay_vertices;
     }
@@ -719,5 +791,46 @@ mod tests {
         assert_eq!(graph.overlay_vertex(2, 1, false), None);
         assert_eq!(graph.overlay_vertex(2, 0, true), None);
         assert_eq!(graph.overlay_vertex(0, 1, true), None);
+    }
+
+    #[test]
+    fn sorting_by_cell_keeps_every_edge_turn_and_cell() {
+        let mut graph = fixture();
+        let new_id = graph.sort_vertices_by_cell_number();
+
+        // cell 0 holds vertices 1 and 4, cell 1 holds 0 and 2, cell 2 holds 3
+        assert_eq!(new_id, [2, 0, 3, 4, 1]);
+        let mut expected: Vec<_> = EDGES.iter().map(|&(u, v)| (new_id[u], new_id[v])).collect();
+        let mut edges: Vec<_> = graph.edges().map(|(u, v, _)| (u, v)).collect();
+        expected.sort();
+        edges.sort();
+        assert_eq!(edges, expected);
+        for (u, v, e) in graph.edges() {
+            assert_eq!(
+                graph.tail_of_forward_edge(e),
+                u,
+                "entry point of {u} -> {v}"
+            );
+        }
+        for old in 0..N {
+            let v = new_id[old];
+            assert_eq!(graph.cell_number(v), CELL_NUMBERS[CELLS[old]]);
+            for entry in 0..graph.in_degree(v) as TurnOrder {
+                for exit in 0..graph.out_degree(v) as TurnOrder {
+                    assert_eq!(*graph.turn_type(v, entry, exit), (old, entry, exit));
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn sorting_by_cell_records_where_each_cell_starts() {
+        let mut graph = fixture();
+        graph.sort_vertices_by_cell_number();
+
+        // out-degrees 3, 2, 3, 1, 0 and in-degrees 2, 3, 2, 2, 0 of vertices 0..5
+        assert_eq!(graph.forward_edge_cell_offsets(), [0, 2, 8]);
+        assert_eq!(graph.backward_edge_cell_offsets(), [0, 3, 7]);
+        assert_eq!(graph.max_edges_in_cell(), 6, "cell 1 has 6 outgoing edges");
     }
 }
