@@ -14,17 +14,75 @@ pub use overlay_weights::*;
 
 use std::hash::Hash;
 
-use crate::{Index, TurnOrder};
+use crate::metrics::TurnCost;
+use crate::{Index, MAX_WEIGHT, TurnOrder, Weight};
 pub trait EdgeType {}
 
 pub trait EdgeWeight {
     fn calculate_weight(&self) -> f32;
 }
 
+/// No weight beyond the edge's [`EdgeAttributes`], as for graphs parsed from OSM.
+impl EdgeWeight for () {
+    fn calculate_weight(&self) -> f32 {
+        0.0
+    }
+}
+
+/// The OSM `highway` class of a road. Roads of any other class are not parsed.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum StreetType {
+    Motorway,
+    Trunk,
+    Primary,
+    Secondary,
+    Tertiary,
+    Unclassified,
+    Residential,
+    Service,
+    MotorwayLink,
+    TrunkLink,
+    PrimaryLink,
+    SecondaryLink,
+    TertiaryLink,
+    LivingStreet,
+    Road,
+    #[default]
+    Invalid,
+}
+
+/// What a turn from an entry point to an exit point of a vertex is.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum TurnType {
+    LeftTurn,
+    RightTurn,
+    StraightOn,
+    UTurn,
+    NoEntry,
+    #[default]
+    None,
+}
+
+/// U-turns and turns into no-entry roads are forbidden; every other turn is free.
+impl TurnCost for TurnType {
+    fn turn_costs(&self) -> Weight {
+        match self {
+            Self::UTurn | Self::NoEntry => MAX_WEIGHT,
+            _ => 0,
+        }
+    }
+}
+
 #[derive(Debug, Default, Clone, Copy, PartialEq)]
 pub struct Coordinate {
     lat: f32,
     lon: f32,
+}
+
+impl Coordinate {
+    pub(crate) const fn new(lat: f32, lon: f32) -> Self {
+        Self { lat, lon }
+    }
 }
 
 /// A vertex in the adjacency-array representation. Outgoing edges of vertex `u` are
@@ -41,9 +99,13 @@ pub struct Vertex {
 
 #[derive(Debug, Default, Clone)]
 pub struct EdgeAttributes<W: EdgeWeight> {
+    /// In meters.
     pub length: u32,
     pub weight: W,
     pub(crate) max_height: f32,
+    /// The speed limit in km/h, or 0 if unknown.
+    pub speed: u8,
+    pub street_type: StreetType,
 }
 
 /// An edge of the given length, with default values for everything else.
