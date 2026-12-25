@@ -44,7 +44,8 @@ jobs:
           unclear docs.
 
           Report only real problems. Use inline comments for specific lines
-          and one short top-level comment summarizing the review. Do not
+          and one short top-level comment summarizing the review. Always
+          post that summary comment, even if you found no problems. Do not
           approve or request changes.
         claude_args: |
           --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*)"
