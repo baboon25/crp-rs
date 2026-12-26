@@ -1,10 +1,12 @@
 mod algorithm;
 mod datastructures;
 mod metrics;
+mod precalculation;
 
 pub use algorithm::*;
 pub use datastructures::*;
 pub use metrics::*;
+pub use precalculation::*;
 
 pub type Index = usize;
 pub type Weight = u32;
