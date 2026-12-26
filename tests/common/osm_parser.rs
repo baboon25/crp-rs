@@ -733,6 +733,35 @@ mod tests {
     }
 
     #[test]
+    fn an_only_restriction_without_its_exit_leaves_the_turns_alone() {
+        // node 3 is missing, so road 6 has no edge out of the via node
+        let graph = parse(&[
+            nodes(&[1, 2, 4]),
+            road(5, &[1, 2]),
+            road(6, &[2, 3]),
+            road(7, &[2, 4]),
+            restriction(5, 2, 6, "only_straight_on"),
+        ]);
+
+        assert_eq!(turn(&graph, 0, 1, 3), TurnType::None);
+    }
+
+    #[test]
+    fn a_via_way_is_not_taken_for_a_node() {
+        // way 2 has the same id as the via node 2
+        let graph = parse(&[
+            nodes(&[1, 2, 3]),
+            road(5, &[1, 2]),
+            road(6, &[2, 3]),
+            road(2, &[3, 1]),
+            r#"<relation id="9"><member type="way" ref="5" role="from"/><member type="way" ref="2" role="via"/><member type="way" ref="6" role="to"/><tag k="type" v="restriction"/><tag k="restriction" v="no_straight_on"/></relation>"#.to_string(),
+        ]);
+
+        // vertices follow the ways by id: node 3 is 0, node 1 is 1, node 2 is 2
+        assert_eq!(turn(&graph, 1, 2, 0), TurnType::None);
+    }
+
+    #[test]
     fn a_restriction_applies_when_the_target_road_ends_at_the_via_node() {
         // way 6 is drawn towards the junction, 4-2
         let graph = parse(&[
