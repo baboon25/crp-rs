@@ -142,6 +142,11 @@ impl<'a, W: EdgeWeight, T: TurnCost> PathUnpacker<'a, W, T> {
             }
         }
 
+        debug_assert_eq!(
+            self.round[offset + target],
+            self.cur_round,
+            "no path through the cell"
+        );
         // entry and exit vertices of the sub-cells alternate on the path
         let mut sub_path = vec![target];
         let mut v = target;
@@ -422,7 +427,7 @@ mod tests {
         let mut unpacker = PathUnpacker::new(&graph, &overlay_graph, &metrics);
         let packed = [3, 5, 4].map(|v| VertexIdPair {
             original_vertex: v,
-            id: v,
+            id: graph.entry_offset(v),
         });
 
         let path = unpacker.unpack_path(&packed, graph.cell_number(3), graph.cell_number(4), 0);
