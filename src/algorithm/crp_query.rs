@@ -623,7 +623,6 @@ mod tests {
     use crate::algorithm::Dijkstra;
     use crate::datastructures::{EdgeAttributes, MultiLevelPartition};
     use crate::metrics::CostFunction;
-    use crate::utils::graph_from_edges;
 
     /// Edge data for tests: the cost functions read `EdgeAttributes::length` instead.
     #[derive(Debug, Default, Clone)]
@@ -720,7 +719,7 @@ mod tests {
                 _ => TestTurn::Forbidden,
             }
         };
-        let mut graph: TestGraph = graph_from_edges(n, &edges, turn);
+        let mut graph: TestGraph = Graph::from_edges(n, &edges, turn);
 
         let cell_counts = blocks.iter().map(|b| (side / b) * (side / b)).collect();
         let mut mlp = MultiLevelPartition::new(cell_counts, n);

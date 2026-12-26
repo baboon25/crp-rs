@@ -203,7 +203,6 @@ impl<V: Copy> Search<V> {
 mod tests {
     use super::*;
     use crate::Count;
-    use crate::utils::graph_from_edges;
 
     /// Edge data for tests: the cost function reads `EdgeAttributes::length` instead.
     #[derive(Debug, Default, Clone)]
@@ -249,7 +248,7 @@ mod tests {
                 mlp.set_cell(level, v, cell);
             }
         }
-        let mut graph: TestGraph = graph_from_edges(cells.len(), edges, turn);
+        let mut graph: TestGraph = Graph::from_edges(cells.len(), edges, turn);
         for (v, vertex) in graph.vertices_mut() {
             vertex.pv_ptr = v;
         }

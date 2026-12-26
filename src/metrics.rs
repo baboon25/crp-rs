@@ -301,7 +301,6 @@ impl<W: EdgeWeight, T: TurnCost> Metric<W, T> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::utils::graph_from_edges;
 
     /// Edge data for tests: cost functions read `EdgeAttributes::length` instead.
     #[derive(Debug, Default, Clone)]
@@ -347,7 +346,7 @@ mod tests {
             (3, 0, 1),
             (3, 2, 1),
         ];
-        graph_from_edges(6, &edges, |v, entry, exit| {
+        Graph::from_edges(6, &edges, |v, entry, exit| {
             let (entry, exit) = (entry as usize, exit as usize);
             match v {
                 1 => TestTurn::Costs(COSTS_AT_1[entry][exit]),

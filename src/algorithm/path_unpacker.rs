@@ -242,7 +242,6 @@ mod tests {
     use super::*;
     use crate::datastructures::{EdgeAttributes, MultiLevelPartition};
     use crate::metrics::CostFunction;
-    use crate::utils::graph_from_edges;
     use crate::{TurnOrder, VertexIdPair};
 
     /// Edge data for tests: the cost functions read `EdgeAttributes::length` instead.
@@ -323,7 +322,7 @@ mod tests {
                 _ => TestTurn::Forbidden,
             }
         };
-        let mut graph: TestGraph = graph_from_edges(n, &edges, turn);
+        let mut graph: TestGraph = Graph::from_edges(n, &edges, turn);
         let mut mlp = MultiLevelPartition::new(vec![16, 4], n);
         for v in 0..n {
             let (r, c) = (v / SIDE, v % SIDE);
