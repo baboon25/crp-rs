@@ -24,6 +24,7 @@ pub struct CrpQuery<'a, W: EdgeWeight, T: TurnCost> {
     backward_graph_queue: MinIdQueue<Index>,
     /// Overlay vertices by distance, carrying their query level.
     forward_overlay_queue: MinIdQueue<Index>,
+    /// Overlay vertices by distance, carrying their query level.
     backward_overlay_queue: MinIdQueue<Index>,
     unpacker: PathUnpacker<'a, W, T>,
 }
@@ -427,10 +428,6 @@ impl<W: EdgeWeight, T: TurnCost> Query for CrpQuery<'_, W, T> {
         for queue in [
             &mut self.forward_graph_queue,
             &mut self.backward_graph_queue,
-        ] {
-            queue.clear();
-        }
-        for queue in [
             &mut self.forward_overlay_queue,
             &mut self.backward_overlay_queue,
         ] {
@@ -546,7 +543,7 @@ struct Endpoints {
     metric_id: Index,
 }
 
-/// The shortest path found so far, through `forward` and `backward` at the same vertex
+/// The shortest path found so far, through `forward` and `backward` at the same vertex.
 struct Mid {
     weight: u64,
     forward: VertexIdPair,
