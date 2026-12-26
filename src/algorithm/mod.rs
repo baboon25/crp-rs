@@ -2,9 +2,11 @@ use crate::{Index, Weight};
 
 mod crp_query;
 mod dijkstra;
+mod path_unpacker;
 
 pub use crp_query::*;
 pub use dijkstra::*;
+pub use path_unpacker::*;
 
 /// The result of a [`Query`].
 pub struct QueryResult {
