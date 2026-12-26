@@ -28,89 +28,6 @@ pub struct CrpQuery<'a, W: EdgeWeight, T: TurnCost> {
     unpacker: PathUnpacker<'a, W, T>,
 }
 
-/// The endpoints of one query.
-struct Endpoints {
-    s: Index,
-    t: Index,
-    s_cell: PV,
-    t_cell: PV,
-    metric_id: Index,
-}
-
-/// The shortest path found so far, through `forward` and `backward` at the same vertex
-struct Mid {
-    weight: u64,
-    forward: VertexIdPair,
-    backward: VertexIdPair,
-}
-
-impl Mid {
-    fn offer(&mut self, other: Mid) {
-        if other.weight < self.weight {
-            *self = other;
-        }
-    }
-}
-
-/// Distance labels of one search direction, with the stalling bounds of graph ids.
-struct Labels {
-    dist: Vec<Weight>,
-    /// The query in which `dist` and `parent` were last set.
-    round: Vec<Count>,
-    parent: Vec<VertexIdPair>,
-    /// A distance from which an id without a label cannot improve anything.
-    stall: Vec<Weight>,
-    /// The query in which `stall` was last set.
-    stall_round: Vec<Count>,
-}
-
-impl Labels {
-    fn new(edge_count: Count, overlay_vertex_count: Count) -> Self {
-        let size = edge_count + overlay_vertex_count;
-        Self {
-            dist: vec![MAX_WEIGHT; size],
-            round: vec![0; size],
-            parent: vec![VertexIdPair::default(); size],
-            stall: vec![MAX_WEIGHT; edge_count],
-            stall_round: vec![0; edge_count],
-        }
-    }
-
-    fn is_set(&self, id: Index, round: Count) -> bool {
-        self.round[id] == round
-    }
-
-    fn improves(&self, id: Index, dist: Weight, round: Count) -> bool {
-        !self.is_set(id, round) || dist < self.dist[id]
-    }
-
-    /// Whether `dist` cannot improve anything from `id`, which has no label yet.
-    fn is_stalled(&self, id: Index, dist: Weight, round: Count) -> bool {
-        !self.is_set(id, round) && self.stall_round[id] == round && dist > self.stall[id]
-    }
-
-    fn stall_at(&mut self, id: Index, bound: Weight, round: Count) {
-        if self.is_set(id, round) {
-            return;
-        }
-        if self.stall_round[id] < round || bound < self.stall[id] {
-            self.stall[id] = bound;
-            self.stall_round[id] = round;
-        }
-    }
-
-    fn set(&mut self, id: Index, dist: Weight, round: Count, parent: VertexIdPair) {
-        self.dist[id] = dist;
-        self.round[id] = round;
-        self.parent[id] = parent;
-    }
-}
-
-/// `dist + diff`, but at least 0.
-fn stall_bound(dist: Weight, diff: i32) -> Weight {
-    (dist as i64 + diff as i64).max(0) as Weight
-}
-
 impl<'a, W: EdgeWeight, T: TurnCost> CrpQuery<'a, W, T> {
     pub fn new(
         graph: &'a Graph<W, T>,
@@ -618,6 +535,89 @@ impl<W: EdgeWeight, T: TurnCost> Query for CrpQuery<'_, W, T> {
 
         self.edge_query(source_edge, target_edge, metric_id)
     }
+}
+
+/// The endpoints of one query.
+struct Endpoints {
+    s: Index,
+    t: Index,
+    s_cell: PV,
+    t_cell: PV,
+    metric_id: Index,
+}
+
+/// The shortest path found so far, through `forward` and `backward` at the same vertex
+struct Mid {
+    weight: u64,
+    forward: VertexIdPair,
+    backward: VertexIdPair,
+}
+
+impl Mid {
+    fn offer(&mut self, other: Mid) {
+        if other.weight < self.weight {
+            *self = other;
+        }
+    }
+}
+
+/// Distance labels of one search direction, with the stalling bounds of graph ids.
+struct Labels {
+    dist: Vec<Weight>,
+    /// The query in which `dist` and `parent` were last set.
+    round: Vec<Count>,
+    parent: Vec<VertexIdPair>,
+    /// A distance from which an id without a label cannot improve anything.
+    stall: Vec<Weight>,
+    /// The query in which `stall` was last set.
+    stall_round: Vec<Count>,
+}
+
+impl Labels {
+    fn new(edge_count: Count, overlay_vertex_count: Count) -> Self {
+        let size = edge_count + overlay_vertex_count;
+        Self {
+            dist: vec![MAX_WEIGHT; size],
+            round: vec![0; size],
+            parent: vec![VertexIdPair::default(); size],
+            stall: vec![MAX_WEIGHT; edge_count],
+            stall_round: vec![0; edge_count],
+        }
+    }
+
+    fn is_set(&self, id: Index, round: Count) -> bool {
+        self.round[id] == round
+    }
+
+    fn improves(&self, id: Index, dist: Weight, round: Count) -> bool {
+        !self.is_set(id, round) || dist < self.dist[id]
+    }
+
+    /// Whether `dist` cannot improve anything from `id`, which has no label yet.
+    fn is_stalled(&self, id: Index, dist: Weight, round: Count) -> bool {
+        !self.is_set(id, round) && self.stall_round[id] == round && dist > self.stall[id]
+    }
+
+    fn stall_at(&mut self, id: Index, bound: Weight, round: Count) {
+        if self.is_set(id, round) {
+            return;
+        }
+        if self.stall_round[id] < round || bound < self.stall[id] {
+            self.stall[id] = bound;
+            self.stall_round[id] = round;
+        }
+    }
+
+    fn set(&mut self, id: Index, dist: Weight, round: Count, parent: VertexIdPair) {
+        self.dist[id] = dist;
+        self.round[id] = round;
+        self.parent[id] = parent;
+    }
+}
+
+/// `dist + diff`, but at least 0.
+fn stall_bound(dist: Weight, diff: i32) -> Weight {
+    (dist as i64 + diff as i64).max(0) as Weight
 }
 
 #[cfg(test)]
