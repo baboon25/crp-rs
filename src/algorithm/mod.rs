@@ -1,7 +1,9 @@
 use crate::{Index, Weight};
 
+mod crp_query;
 mod dijkstra;
 
+pub use crp_query::*;
 pub use dijkstra::*;
 
 /// The result of a [`Query`].
