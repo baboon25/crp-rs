@@ -155,7 +155,6 @@ mod query_tests {
     use crate::metrics::{DistanceFunction, HopFunction};
 
     use crate::TurnOrder;
-    use crate::utils::graph_from_edges;
 
     /// Edge data for tests: cost functions read `EdgeAttributes::length` instead.
     #[derive(Debug, Default, Clone)]
@@ -241,7 +240,7 @@ mod query_tests {
                     (tail, head, 1 + (rnd() % 20) as u32)
                 })
                 .collect();
-            let graph: TestGraph = graph_from_edges(n, &edges, |_, _, _| TestTurn::Free);
+            let graph: TestGraph = Graph::from_edges(n, &edges, |_, _, _| TestTurn::Free);
             let metrics = distance_metric(&graph);
             let mut dijkstra = Dijkstra::new(&graph, &metrics);
             let shortest = all_shortest_distances(n, &edges);
@@ -279,7 +278,7 @@ mod query_tests {
 
     /// Oracle with turns: Bellman-Ford over the edges, where a state is "edge `e` was
     /// just traversed". Turning at `s` and `t` is free, as for `Dijkstra`; entry and
-    /// exit points follow the list order, as in `graph_from_edges`.
+    /// exit points follow the list order, as in `Graph::from_edges`.
     fn shortest_distance_with_turns(
         n: usize,
         edges: &[(Index, Index, u32)],
@@ -354,7 +353,7 @@ mod query_tests {
                     _ => TestTurn::Forbidden,
                 }
             };
-            let graph: TestGraph = graph_from_edges(n, &edges, turn);
+            let graph: TestGraph = Graph::from_edges(n, &edges, turn);
             let metrics = distance_metric(&graph);
             let mut dijkstra = Dijkstra::new(&graph, &metrics);
 
@@ -388,7 +387,7 @@ mod query_tests {
             (4, 0, 1),
             (2, 4, 1),
         ];
-        graph_from_edges(
+        Graph::from_edges(
             5,
             &edges,
             |v, _, _| if v == 1 { turn_at_1 } else { TestTurn::Free },
@@ -429,7 +428,7 @@ mod query_tests {
     fn each_metric_finds_its_own_shortest_route() {
         // 0 -> 1 -> 2 is shorter, 0 -> 2 has fewer edges
         let edges = [(0, 1, 1), (1, 2, 1), (0, 2, 10), (3, 0, 1), (2, 3, 1)];
-        let graph: TestGraph = graph_from_edges(4, &edges, |_, _, _| TestTurn::Free);
+        let graph: TestGraph = Graph::from_edges(4, &edges, |_, _, _| TestTurn::Free);
         let metrics = vec![
             Metric::without_overlay(&graph, Box::new(DistanceFunction)),
             Metric::without_overlay(&graph, Box::new(HopFunction)),
@@ -449,7 +448,7 @@ mod query_tests {
     #[test]
     fn unreachable_target_has_no_route() {
         let edges = [(0, 1, 1), (1, 0, 1), (2, 3, 1), (3, 2, 1)];
-        let graph: TestGraph = graph_from_edges(4, &edges, |_, _, _| TestTurn::Free);
+        let graph: TestGraph = Graph::from_edges(4, &edges, |_, _, _| TestTurn::Free);
         assert_eq!(route(&graph, 0, 2), (vec![], MAX_WEIGHT));
     }
 

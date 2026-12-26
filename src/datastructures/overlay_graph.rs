@@ -358,7 +358,6 @@ impl OverlayGraph {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::utils::graph_from_edges;
 
     #[derive(Debug, Default, Clone)]
     struct NoWeight;
@@ -401,7 +400,7 @@ mod tests {
                 mlp.set_cell(level, v, cell);
             }
         }
-        let mut graph: TestGraph = graph_from_edges(cells.len(), edges, |_, _, _| ());
+        let mut graph: TestGraph = Graph::from_edges(cells.len(), edges, |_, _, _| ());
         // the precalculation sets the cell numbers before building the overlay graph
         for (v, vertex) in graph.vertices_mut() {
             vertex.pv_ptr = v;
@@ -448,7 +447,7 @@ mod tests {
 
     /// Checks that the graph maps the exit point at the tail and the entry point at the
     /// head of every boundary edge to the two overlay vertices of that edge, and nothing
-    /// else. Exit and entry points follow the order of `edges`, as `graph_from_edges`
+    /// else. Exit and entry points follow the order of `edges`, as `Graph::from_edges`
     /// assigns them.
     fn assert_maps_boundary_edges(
         graph: &TestGraph,
