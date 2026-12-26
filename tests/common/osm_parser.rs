@@ -399,11 +399,6 @@ fn parse_way_tag(way: &mut Way, key: &str, value: &str) {
             }
         }
         "junction" if matches!(value, "roundabout" | "mini_roundabout" | "turning_loop") => {
-            if let (Some(&first), Some(&last)) = (way.nodes.first(), way.nodes.last())
-                && first != last
-            {
-                way.nodes.push(first);
-            }
             way.oneway = true;
         }
         "oneway" => match value {
@@ -644,6 +639,22 @@ mod tests {
 
         assert_eq!(graph.count_edges(), 3);
         assert!(graph.has_edge(0, 1) && !graph.has_edge(1, 0));
+    }
+
+    #[test]
+    fn an_open_roundabout_is_one_way_without_a_closing_segment() {
+        let graph = parse(&[
+            nodes(&[1, 2, 3]),
+            way(
+                5,
+                &[1, 2, 3],
+                &[("highway", "primary"), ("junction", "roundabout")],
+            ),
+        ]);
+
+        assert_eq!(graph.count_edges(), 2);
+        assert!(graph.has_edge(0, 1) && graph.has_edge(1, 2));
+        assert!(!graph.has_edge(2, 0));
     }
 
     #[test]
