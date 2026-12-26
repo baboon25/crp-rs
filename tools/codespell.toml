@@ -1,3 +1,4 @@
 [tool.codespell]
 skip = "./target,./.git,*.lock"
 check-hidden = true
+ignore-words-list = "nd"
