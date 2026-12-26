@@ -776,10 +776,10 @@ mod tests {
         overlay_graph: &OverlayGraph,
         metrics: &[Metric<NoWeight, TestTurn>],
         pairs: impl Iterator<Item = (Index, Index)>,
-    ) -> Count {
+    ) -> (Count, Count) {
         let mut crp = CrpQuery::new(graph, overlay_graph, metrics);
         let mut dijkstra = Dijkstra::new(graph, metrics);
-        let mut reachable = 0;
+        let (mut reachable, mut unreachable) = (0, 0);
         for (s, t) in pairs.filter(|&(s, t)| graph.in_degree(s) > 0 && graph.out_degree(t) > 0) {
             for (metric_id, metric) in metrics.iter().enumerate() {
                 let route = crp.vertex_query(s, t, metric_id);
@@ -791,6 +791,7 @@ mod tests {
                 );
                 if shortest.path_weight == MAX_WEIGHT {
                     assert!(route.path.is_empty());
+                    unreachable += 1;
                     continue;
                 }
                 reachable += 1;
@@ -829,7 +830,7 @@ mod tests {
             let n = graph.count_vertices();
             let pairs = (0..n).flat_map(|s| (0..n).map(move |t| (s, t)));
 
-            let reachable = assert_matches_dijkstra(&graph, &overlay_graph, &metrics, pairs);
+            let (reachable, _) = assert_matches_dijkstra(&graph, &overlay_graph, &metrics, pairs);
 
             assert!(reachable > n * n, "seed {seed}: only {reachable} reachable");
         }
@@ -841,9 +842,11 @@ mod tests {
         let n = graph.count_vertices() as u64;
         let pairs = (0..3000).map(|i| (hash(2 * i, n) as Index, hash(2 * i + 1, n) as Index));
 
-        let reachable = assert_matches_dijkstra(&graph, &overlay_graph, &metrics, pairs);
+        let (reachable, unreachable) =
+            assert_matches_dijkstra(&graph, &overlay_graph, &metrics, pairs);
 
         assert!(reachable > 3000, "only {reachable} reachable");
+        assert!(unreachable > 0, "no unreachable pair");
     }
 
     #[test]
