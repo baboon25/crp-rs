@@ -26,7 +26,7 @@ pub trait CostFunction<W: EdgeWeight, T: TurnCost> {
 
 /// The length of a path.
 #[derive(Debug, Default, Clone, Copy)]
-pub struct DistanceFunction {}
+pub struct DistanceFunction;
 
 impl<W: EdgeWeight, T: TurnCost> CostFunction<W, T> for DistanceFunction {
     #[inline]
@@ -37,7 +37,7 @@ impl<W: EdgeWeight, T: TurnCost> CostFunction<W, T> for DistanceFunction {
 
 /// The number of edges on a path.
 #[derive(Debug, Default, Clone, Copy)]
-pub struct HopFunction {}
+pub struct HopFunction;
 
 impl<W: EdgeWeight, T: TurnCost> CostFunction<W, T> for HopFunction {
     #[inline]
@@ -358,7 +358,7 @@ mod tests {
     }
 
     fn distance_metric(graph: &Graph<NoWeight, TestTurn>) -> Metric<NoWeight, TestTurn> {
-        Metric::without_overlay(graph, Box::new(DistanceFunction {}))
+        Metric::without_overlay(graph, Box::new(DistanceFunction))
     }
 
     /// Entry differences `[i][j]` and exit differences `[i][j]`, worked out by hand.
@@ -415,7 +415,7 @@ mod tests {
         distance_metric(&graph).write_to(&mut text).unwrap();
 
         let read: Metric<NoWeight, TestTurn> =
-            Metric::read_from(text.as_slice(), Box::new(DistanceFunction {})).unwrap();
+            Metric::read_from(text.as_slice(), Box::new(DistanceFunction)).unwrap();
 
         assert_differences(&read);
         assert_eq!(read.weights(), distance_metric(&graph).weights());
@@ -430,7 +430,7 @@ mod tests {
         metric.write_to(&mut text).unwrap();
 
         let read: Metric<NoWeight, TestTurn> =
-            Metric::read_from(text.as_slice(), Box::new(DistanceFunction {})).unwrap();
+            Metric::read_from(text.as_slice(), Box::new(DistanceFunction)).unwrap();
 
         assert_eq!(read.turn_table_offsets, metric.turn_table_offsets);
     }
@@ -447,7 +447,7 @@ mod tests {
         for (input, message) in cases {
             let error = Metric::<NoWeight, TestTurn>::read_from(
                 input.as_bytes(),
-                Box::new(DistanceFunction {}),
+                Box::new(DistanceFunction),
             )
             .err()
             .unwrap_or_else(|| panic!("{input:?} was accepted"));
