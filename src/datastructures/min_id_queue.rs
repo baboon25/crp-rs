@@ -40,11 +40,13 @@ impl<V> MinIdQueue<V> {
     }
 
     #[inline]
+    #[allow(dead_code, reason = "no caller yet; see #18")]
     pub fn len(&self) -> usize {
         self.heap.len()
     }
 
     #[inline]
+    #[allow(dead_code, reason = "no caller yet; see #18")]
     pub fn id_count(&self) -> usize {
         self.id_pos.len()
     }
@@ -55,11 +57,13 @@ impl<V> MinIdQueue<V> {
     }
 
     /// Current key of `id`, or `None` if it is not queued.
+    #[allow(dead_code, reason = "no caller yet; see #18")]
     pub fn key(&self, id: usize) -> Option<Weight> {
         self.position(id).map(|pos| self.heap[pos].key)
     }
 
     /// Smallest entry, without removing it.
+    #[allow(dead_code, reason = "no caller yet; see #18")]
     pub fn peek(&self) -> Option<&Entry<V>> {
         self.heap.first()
     }
@@ -114,6 +118,7 @@ impl<V> MinIdQueue<V> {
     }
 
     /// Lowers the key of a queued `id` if `key` is smaller. Returns whether it changed.
+    #[allow(dead_code, reason = "no caller yet; see #18")]
     pub fn decrease_key(&mut self, id: usize, key: Weight) -> bool {
         let pos = self.position(id).expect("id is not queued");
         if key < self.heap[pos].key {
@@ -126,6 +131,7 @@ impl<V> MinIdQueue<V> {
     }
 
     /// Raises the key of a queued `id` if `key` is larger. Returns whether it changed.
+    #[allow(dead_code, reason = "no caller yet; see #18")]
     pub fn increase_key(&mut self, id: usize, key: Weight) -> bool {
         let pos = self.position(id).expect("id is not queued");
         if key > self.heap[pos].key {
@@ -290,8 +296,8 @@ mod tests {
                     }
                 }
             }
-            for i in 0..n {
-                assert_eq!(queue.key(i), model[i]);
+            for (i, &expected) in model.iter().enumerate() {
+                assert_eq!(queue.key(i), expected);
             }
         }
     }

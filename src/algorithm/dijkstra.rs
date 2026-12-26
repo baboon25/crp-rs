@@ -216,10 +216,10 @@ mod query_tests {
         for k in 0..n {
             for i in 0..n {
                 for j in 0..n {
-                    if let (Some(a), Some(b)) = (dist[i][k], dist[k][j]) {
-                        if dist[i][j].is_none_or(|d| a + b < d) {
-                            dist[i][j] = Some(a + b);
-                        }
+                    if let (Some(a), Some(b)) = (dist[i][k], dist[k][j])
+                        && dist[i][j].is_none_or(|d| a + b < d)
+                    {
+                        dist[i][j] = Some(a + b);
                     }
                 }
             }

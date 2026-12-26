@@ -360,8 +360,11 @@ mod tests {
         Metric::without_overlay(graph, Box::new(DistanceFunction))
     }
 
+    /// A vertex with its entry differences `[i][j]` and exit differences `[i][j]`.
+    type Differences = (Index, Vec<Vec<i32>>, Vec<Vec<i32>>);
+
     /// Entry differences `[i][j]` and exit differences `[i][j]`, worked out by hand.
-    fn expected_differences() -> [(Index, Vec<Vec<i32>>, Vec<Vec<i32>>); 2] {
+    fn expected_differences() -> [Differences; 2] {
         [
             (
                 1,
