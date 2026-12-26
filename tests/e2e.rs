@@ -1,12 +1,7 @@
-//! End-to-end test of CRP, the way the reference implementation
-//! <https://github.com/michaelwegner/CRP> is used: load a map, preprocess it once, then ask
-//! for shortest routes.
+//! End-to-end test of CRP: load a map, preprocess it once, then ask for shortest routes.
 //!
-//! Written test-first against the intended public API, which mirrors the reference
-//! implementation. It does not compile until that API exists.
-//!
-//! Fixtures in `tests/fixtures/karlsruhe/`, copied from the reference's `examples/karlsruhe/`:
-//! `karlsruhe.osm.bz2` (the map) and `karlsruhe.mlp` (its multi-level partition).
+//! Fixtures in `examples/karlsruhe/`: `karlsruhe.osm.bz2` (the map) and `karlsruhe.mlp`
+//! (its multi-level partition).
 
 use std::path::PathBuf;
 
