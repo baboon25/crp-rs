@@ -806,7 +806,20 @@ mod tests {
                 );
             }
         }
-        reachable
+        (reachable, unreachable)
+    }
+
+    #[test]
+    fn finds_the_shortest_route_between_all_vertices_on_one_level() {
+        for seed in 0..4 {
+            let (graph, overlay_graph, metrics) = grid(8, &[2], seed);
+            let n = graph.count_vertices();
+            let pairs = (0..n).flat_map(|s| (0..n).map(move |t| (s, t)));
+
+            let (reachable, _) = assert_matches_dijkstra(&graph, &overlay_graph, &metrics, pairs);
+
+            assert!(reachable > n * n, "seed {seed}: only {reachable} reachable");
+        }
     }
 
     #[test]
