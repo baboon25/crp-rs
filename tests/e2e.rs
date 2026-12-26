@@ -12,8 +12,11 @@ use std::path::PathBuf;
 
 use crp_rs::{
     CrpQuery, Dijkstra, DistanceFunction, HopFunction, MAX_WEIGHT, Metric, MultiLevelPartition,
-    Query, TimeFunction, parse_osm, precalculate,
+    Query, precalculate,
 };
+
+mod common;
+use common::{TimeFunction, parse_osm};
 
 fn fixture(name: &str) -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
