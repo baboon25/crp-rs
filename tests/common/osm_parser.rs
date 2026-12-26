@@ -149,10 +149,11 @@ impl OsmParser {
                 let Some(id) = parsed(element, "ref")? else {
                     return Ok(());
                 };
-                match attribute(element, "role")?.as_deref() {
-                    Some("from") => self.relation_from = Some(id),
-                    Some("via") => self.relation_via = Some(id),
-                    Some("to") => self.relation_to = Some(id),
+                let kind = attribute(element, "type")?;
+                match (attribute(element, "role")?.as_deref(), kind.as_deref()) {
+                    (Some("from"), Some("way")) => self.relation_from = Some(id),
+                    (Some("via"), Some("node")) => self.relation_via = Some(id),
+                    (Some("to"), Some("way")) => self.relation_to = Some(id),
                     _ => {}
                 }
             }
