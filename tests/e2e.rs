@@ -57,6 +57,25 @@ fn user_gets_the_shortest_route_between_two_places_in_karlsruhe() {
     };
     let trips: Vec<(usize, usize)> = (0..200).map(|_| (random_place(), random_place())).collect();
 
+    // routes between roads: from the end of one road to the start of another
+    let roads: Vec<(usize, usize, usize)> = graph.edges().collect();
+    let mut random_road = || {
+        state ^= state << 13;
+        state ^= state >> 7;
+        state ^= state << 17;
+        roads[(state % roads.len() as u64) as usize]
+    };
+    let road_trips: Vec<(usize, usize)> = (0..200)
+        .map(|_| {
+            let (_, _, from_road) = random_road();
+            let (tail, head, _) = random_road();
+            let to_road = graph
+                .find_backward_edge(tail, head)
+                .expect("every road has a backward edge");
+            (from_road, to_road)
+        })
+        .collect();
+
     for (metric_id, metric) in metric_names.iter().enumerate() {
         for &(from, to) in &trips {
             let route = crp.vertex_query(from, to, metric_id);
@@ -92,6 +111,15 @@ fn user_gets_the_shortest_route_between_two_places_in_karlsruhe() {
                     leg[1]
                 );
             }
+        }
+
+        for &(from_road, to_road) in &road_trips {
+            let route = crp.edge_query(from_road, to_road, metric_id);
+            let shortest = dijkstra.edge_query(from_road, to_road, metric_id);
+            assert_eq!(
+                route.path_weight, shortest.path_weight,
+                "{metric}: route from road {from_road} to road {to_road} is not the shortest"
+            );
         }
     }
 }
