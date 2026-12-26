@@ -23,8 +23,8 @@ pub trait EdgeWeight {
 
 #[derive(Debug, Default, Clone, Copy, PartialEq)]
 pub struct Coordinate {
-    lat: f32,
-    lon: f32,
+    pub lat: f32,
+    pub lon: f32,
 }
 
 /// A vertex in the adjacency-array representation. Outgoing edges of vertex `u` are
@@ -36,7 +36,7 @@ pub struct Vertex {
     pub(crate) first_out: Index,
     pub(crate) first_in: Index,
     pub(crate) pv_ptr: Index,
-    pub(crate) coord: Coordinate,
+    pub coord: Coordinate,
 }
 
 #[derive(Debug, Default, Clone)]
