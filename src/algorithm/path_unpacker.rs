@@ -5,8 +5,9 @@ use crate::{Count, Index, MAX_WEIGHT, PV, VertexIdPair, Weight};
 /// Expands the shortcuts of a path found on the overlay graph into the vertices of the
 /// original graph.
 ///
-/// A packed path is a sequence of [`VertexIdPair`]s. An id below the graph's edge count
-/// is a vertex of the graph; any other id is the graph's edge count plus an overlay
+/// A packed path is a sequence of [`VertexIdPair`]s, each holding a vertex of the graph in
+/// `original_vertex`. An `id` below the graph's edge count is the entry point through which
+/// the path enters that vertex; any other `id` is the graph's edge count plus an overlay
 /// vertex. Overlay vertices come in pairs: an entry vertex, then an exit vertex of the
 /// same cell, which a shortest path through that cell connects.
 pub struct PathUnpacker<'a, W: EdgeWeight, T: TurnCost> {
