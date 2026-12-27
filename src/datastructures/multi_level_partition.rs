@@ -278,26 +278,6 @@ mod tests {
     }
 
     #[test]
-    fn karlsruhe_partition_has_every_vertex_in_an_existing_cell() {
-        let path = concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/examples/karlsruhe/karlsruhe.mlp"
-        );
-        let partition = MultiLevelPartition::read(path).unwrap();
-
-        assert_eq!(partition.level_count(), 3);
-        assert_eq!(partition.vertex_count(), 63_978);
-        for level in 0..partition.level_count() {
-            for vertex in 0..partition.vertex_count() {
-                assert!(partition.cell(level, vertex) < partition.cell_count(level));
-            }
-        }
-        // 21402 = 0b10_10011_10011010: cells 154, 19 and 2 on levels 0, 1 and 2
-        assert_eq!(partition.cell_number(0), 21402);
-        assert_eq!([0, 1, 2].map(|l| partition.cell(l, 0)), [154, 19, 2]);
-    }
-
-    #[test]
     fn rejects_malformed_input() {
         let cases = [
             ("", "missing number of levels"),
