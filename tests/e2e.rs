@@ -17,7 +17,7 @@ use common::{TimeFunction, parse_osm};
 
 fn fixture(name: &str) -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("examples/karlsruhe")
+        .join("test/data")
         .join(name)
 }
 
@@ -26,9 +26,9 @@ fn fixture(name: &str) -> PathBuf {
 ///
 /// The oracle is a plain Dijkstra on the same graph: CRP must find routes exactly as short.
 #[test]
-fn user_gets_the_shortest_route_between_two_places_in_karlsruhe() {
+fn user_gets_the_shortest_route_between_two_places_in_potsdam() {
     // the user loads the map and its partition
-    let mut graph = parse_osm(fixture("karlsruhe.osm.bz2")).expect("parse the map");
+    let mut graph = parse_osm(fixture("potsdam.osm.bz2")).expect("parse the map");
     let mlp = MultiLevelPartition::read(fixture("karlsruhe.mlp")).expect("read the partition");
 
     // preprocesses it once: overlay graph, then one customization per metric
