@@ -1,9 +1,5 @@
 // SPDX-License-Identifier: MIT
 
-use std::fs::File;
-use std::io::{self, BufRead, BufReader, BufWriter, Write};
-use std::path::Path;
-
 use crate::{Count, Index, PV};
 
 /// For every vertex, the cell it lies in on every level of the overlay graph.
@@ -32,86 +28,6 @@ impl MultiLevelPartition {
             pv_offsets,
             cell_numbers: vec![0; vertex_count],
         }
-    }
-
-    /// Reads a partition from a `.mlp` file.
-    pub fn read(path: impl AsRef<Path>) -> io::Result<Self> {
-        Self::read_from(BufReader::new(File::open(path)?))
-    }
-
-    /// Writes the partition as a `.mlp` file.
-    pub fn write(&self, path: impl AsRef<Path>) -> io::Result<()> {
-        let mut writer = BufWriter::new(File::create(path)?);
-        self.write_to(&mut writer)?;
-        writer.flush()
-    }
-
-    /// Reads the `.mlp` text format: the number of levels, the cell count of each
-    /// level, the number of vertices and the cell number of each vertex, one per line.
-    pub fn read_from(reader: impl BufRead) -> io::Result<Self> {
-        let mut lines = reader.lines();
-        let mut next = |what: &str| -> io::Result<u64> {
-            let line = lines
-                .next()
-                .ok_or_else(|| invalid_data(format!("missing {what}")))??;
-            line.trim()
-                .parse()
-                .map_err(|e| invalid_data(format!("invalid {what} {line:?}: {e}")))
-        };
-
-        let level_count = next("number of levels")? as usize;
-        let cell_counts = (0..level_count)
-            .map(|_| next("cell count").map(|n| n as Count))
-            .collect::<io::Result<Vec<_>>>()?;
-        if cell_counts.contains(&0) {
-            return Err(invalid_data("a level has no cells".into()));
-        }
-        if total_bits(&cell_counts) > PV::BITS {
-            return Err(invalid_data("the levels need more than 64 bits".into()));
-        }
-
-        let vertex_count = next("number of vertices")? as usize;
-        let mut partition = Self::new(cell_counts, vertex_count);
-        for vertex in 0..vertex_count {
-            let cell_number = next("cell number")?;
-            partition.check_cell_number(vertex, cell_number)?;
-            partition.cell_numbers[vertex] = cell_number;
-        }
-        Ok(partition)
-    }
-
-    /// Checks that `cell_number` names an existing cell on every level and sets
-    /// no bits above the last level, the invariant [`set_cell`](Self::set_cell) keeps.
-    fn check_cell_number(&self, vertex: Index, cell_number: PV) -> io::Result<()> {
-        let width = *self.pv_offsets.last().unwrap() as u32;
-        if cell_number.checked_shr(width).unwrap_or(0) != 0 {
-            return Err(invalid_data(format!(
-                "vertex {vertex}: cell number {cell_number} sets bits above the last level"
-            )));
-        }
-        for level in 0..self.level_count() {
-            let (shift, mask) = self.field(level);
-            let cell = (cell_number >> shift) & mask;
-            if cell >= self.cell_counts[level] as PV {
-                return Err(invalid_data(format!(
-                    "vertex {vertex}: cell {cell} does not exist on level {level}"
-                )));
-            }
-        }
-        Ok(())
-    }
-
-    /// Writes the format [`read_from`](Self::read_from) reads.
-    pub fn write_to(&self, mut writer: impl Write) -> io::Result<()> {
-        writeln!(writer, "{}", self.cell_counts.len())?;
-        for count in &self.cell_counts {
-            writeln!(writer, "{count}")?;
-        }
-        writeln!(writer, "{}", self.cell_numbers.len())?;
-        for cell_number in &self.cell_numbers {
-            writeln!(writer, "{cell_number}")?;
-        }
-        Ok(())
     }
 
     #[inline]
@@ -196,10 +112,6 @@ fn pv_offsets(cell_counts: &[Count]) -> Vec<u8> {
         .collect()
 }
 
-fn invalid_data(message: String) -> io::Error {
-    io::Error::new(io::ErrorKind::InvalidData, message)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -251,57 +163,5 @@ mod tests {
         let mut partition = MultiLevelPartition::new(vec![usize::MAX], 1);
         partition.set_cell(0, 0, usize::MAX - 1);
         assert_eq!(partition.cell(0, 0), usize::MAX - 1);
-    }
-
-    #[test]
-    fn a_one_cell_level_above_all_64_bits_is_always_cell_0() {
-        let mut partition = MultiLevelPartition::new(vec![usize::MAX, 1], 1);
-        partition.set_cell(0, 0, usize::MAX - 1);
-        partition.set_cell(1, 0, 0);
-
-        assert_eq!(partition.cell(0, 0), usize::MAX - 1);
-        assert_eq!(partition.cell(1, 0), 0);
-
-        let mut text = Vec::new();
-        partition.write_to(&mut text).unwrap();
-        let read = MultiLevelPartition::read_from(text.as_slice()).unwrap();
-        assert_eq!(read.cell(1, 0), 0);
-    }
-
-    #[test]
-    fn written_partition_reads_back_unchanged() {
-        let partition = fixture();
-        let mut text = Vec::new();
-        partition.write_to(&mut text).unwrap();
-
-        let read = MultiLevelPartition::read_from(text.as_slice()).unwrap();
-
-        assert_eq!(read, partition);
-    }
-
-    #[test]
-    fn rejects_malformed_input() {
-        let cases = [
-            ("", "missing number of levels"),
-            ("2\n4\n", "missing cell count"),
-            ("1\n4\n2\n0\n", "missing cell number"),
-            ("1\nfour\n", "invalid cell count"),
-            ("1\n0\n0\n", "a level has no cells"),
-            ("2\n8589934592\n8589934592\n0\n", "more than 64 bits"),
-            // levels of 2 and 1 bits: level 0 holds 3 in a field that fits 0..=3
-            ("2\n3\n2\n1\n3\n", "cell 3 does not exist on level 0"),
-            ("2\n3\n2\n1\n8\n", "sets bits above the last level"),
-        ];
-        for (input, message) in cases {
-            let error = MultiLevelPartition::read_from(input.as_bytes()).unwrap_err();
-            assert_eq!(error.kind(), io::ErrorKind::InvalidData, "{input:?}");
-            assert!(error.to_string().contains(message), "{input:?}: {error}");
-        }
-    }
-
-    #[test]
-    fn missing_file_is_an_error() {
-        let error = MultiLevelPartition::read("does/not/exist.mlp").unwrap_err();
-        assert_eq!(error.kind(), io::ErrorKind::NotFound);
     }
 }
