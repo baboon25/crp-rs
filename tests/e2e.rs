@@ -9,7 +9,7 @@
 use std::fs;
 use std::path::PathBuf;
 
-use crp_rs::encoder::{Decoder, Metis};
+use crp_rs::encoder::{Decoder, MetisDecoder};
 use crp_rs::{
     CrpQuery, Dijkstra, DistanceFunction, HopFunction, MAX_WEIGHT, Metric, MultiLevelPartition,
     Query, precalculate,
@@ -33,11 +33,11 @@ fn user_gets_the_shortest_route_between_two_places_in_potsdam() {
     // the user loads the map and its partition
     let mut graph = parse_osm(fixture("potsdam.osm.bz2")).expect("parse the map");
     let layers = ["potsdam.256", "potsdam.32", "potsdam.4"].map(|name| {
-        let mut metis = Metis::default();
-        metis
+        let mut decoder = MetisDecoder::default();
+        decoder
             .feed(&fs::read(fixture(name)).expect("read the layer"))
             .expect("decode the layer");
-        metis.finish().expect("decode the layer")
+        decoder.finish().expect("decode the layer")
     });
     let mlp = MultiLevelPartition::from_layers(layers).expect("combine the layers");
 

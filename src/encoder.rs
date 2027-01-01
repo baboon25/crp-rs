@@ -32,36 +32,17 @@ pub trait Decoder {
     fn finish(self) -> Result<Self::Item, Self::Error>;
 }
 
-/// The partition files of METIS and KaHIP: line `v` holds the cell of vertex `v`.
+/// Writes the partition files of METIS and KaHIP: line `v` holds the cell of vertex `v`.
 ///
-/// A file describes a single level, so a partition takes one file per [`Layer`]. Decoding
-/// needs a fresh `Metis` for each file.
-#[derive(Debug, Default)]
-pub struct Metis {
-    /// Cells decoded so far.
-    cells: Vec<Index>,
-    /// Start of a line whose end has not been fed yet.
-    line: Vec<u8>,
-}
+/// A file describes a single level, so a partition takes one file per [`Layer`].
+#[derive(Debug, Default, Clone, Copy)]
+pub struct MetisEncoder;
 
-impl Metis {
+impl MetisEncoder {
     const CELLS_PER_CHUNK: usize = 4096;
-
-    /// Decodes the buffered line.
-    fn finish_line(&mut self) -> io::Result<()> {
-        let line = String::from_utf8_lossy(&self.line);
-        let cell: u32 = line.trim().parse().map_err(|e| {
-            let number = self.cells.len() + 1;
-            let message = format!("line {number}: invalid cell {line:?}: {e}");
-            io::Error::new(io::ErrorKind::InvalidData, message)
-        })?;
-        self.cells.push(cell as Index);
-        self.line.clear();
-        Ok(())
-    }
 }
 
-impl Encoder for Metis {
+impl Encoder for MetisEncoder {
     type Item = Layer;
 
     fn encode(&self, layer: &Layer) -> impl Iterator<Item = Vec<u8>> {
@@ -75,7 +56,31 @@ impl Encoder for Metis {
     }
 }
 
-impl Decoder for Metis {
+/// Reads the files [`MetisEncoder`] writes. Each file needs a new decoder.
+#[derive(Debug, Default)]
+pub struct MetisDecoder {
+    /// Cells decoded so far.
+    cells: Vec<Index>,
+    /// Start of a line whose end has not been fed yet.
+    line: Vec<u8>,
+}
+
+impl MetisDecoder {
+    /// Decodes the buffered line.
+    fn finish_line(&mut self) -> io::Result<()> {
+        let line = String::from_utf8_lossy(&self.line);
+        let cell = line.trim().parse().map_err(|e| {
+            let number = self.cells.len() + 1;
+            let message = format!("line {number}: invalid cell {line:?}: {e}");
+            io::Error::new(io::ErrorKind::InvalidData, message)
+        })?;
+        self.cells.push(cell);
+        self.line.clear();
+        Ok(())
+    }
+}
+
+impl Decoder for MetisDecoder {
     type Item = Layer;
     type Error = io::Error;
 
@@ -103,16 +108,16 @@ mod tests {
     use super::*;
 
     fn decode(pieces: &[&[u8]]) -> io::Result<Vec<Index>> {
-        let mut metis = Metis::default();
+        let mut decoder = MetisDecoder::default();
         for piece in pieces {
-            metis.feed(piece)?;
+            decoder.feed(piece)?;
         }
-        Ok(metis.finish()?.cells().to_vec())
+        Ok(decoder.finish()?.cells().to_vec())
     }
 
     #[test]
     fn encodes_one_cell_per_line() {
-        let file: Vec<u8> = Metis::default()
+        let file: Vec<u8> = MetisEncoder
             .encode(&Layer::new(vec![12, 0, 3]))
             .flatten()
             .collect();
@@ -122,8 +127,8 @@ mod tests {
     #[test]
     fn layer_of_several_chunks_decodes_unchanged() {
         let layer = Layer::new((0..10_000).collect());
-        let mut decoder = Metis::default();
-        for chunk in Metis::default().encode(&layer) {
+        let mut decoder = MetisDecoder::default();
+        for chunk in MetisEncoder.encode(&layer) {
             decoder.feed(&chunk).unwrap();
         }
         assert_eq!(decoder.finish().unwrap(), layer);
