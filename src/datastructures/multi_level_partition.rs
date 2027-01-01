@@ -95,7 +95,7 @@ fn bits_for(cell_count: Count) -> u32 {
     (cell_count - 1).checked_ilog2().map_or(0, |log| log + 1)
 }
 
-fn total_bits(cell_counts: &[Count]) -> u32 {
+pub(crate) fn total_bits(cell_counts: &[Count]) -> u32 {
     cell_counts.iter().map(|&count| bits_for(count)).sum()
 }
 

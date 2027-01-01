@@ -1,6 +1,11 @@
 //! Reading and writing a [`MultiLevelPartition`] in external file formats.
 //!
 //! A format plugs in by implementing [`PartitionReader`], [`PartitionWriter`] or both.
+//! [`MetisReader`] and [`MetisWriter`] do so for the files of METIS and KaHIP.
+
+mod metis;
+
+pub use metis::*;
 
 use crate::MultiLevelPartition;
 
