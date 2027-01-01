@@ -2,11 +2,14 @@
 
 //! End-to-end test of CRP: load a map, preprocess it once, then ask for shortest routes.
 //!
-//! Fixtures in `examples/karlsruhe/`: `karlsruhe.osm.bz2` (the map) and `karlsruhe.mlp`
-//! (its multi-level partition).
+//! Fixtures in `tests/data/`: `potsdam.osm.bz2` (the map) and `potsdam.256`, `potsdam.32`
+//! and `potsdam.4` (its partition into that many cells, computed with METIS). The partition
+//! only fits the vertex order of the OSM parser.
 
+use std::fs;
 use std::path::PathBuf;
 
+use crp_rs::encoder::{Decoder, Metis};
 use crp_rs::{
     CrpQuery, Dijkstra, DistanceFunction, HopFunction, MAX_WEIGHT, Metric, MultiLevelPartition,
     Query, precalculate,
@@ -17,11 +20,11 @@ use common::{TimeFunction, parse_osm};
 
 fn fixture(name: &str) -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("test/data")
+        .join("tests/data")
         .join(name)
 }
 
-/// A user loads the Karlsruhe map, preprocesses it once and then gets the shortest route
+/// A user loads the Potsdam map, preprocesses it once and then gets the shortest route
 /// between places, by distance, by travel time and by number of road segments.
 ///
 /// The oracle is a plain Dijkstra on the same graph: CRP must find routes exactly as short.
@@ -29,7 +32,14 @@ fn fixture(name: &str) -> PathBuf {
 fn user_gets_the_shortest_route_between_two_places_in_potsdam() {
     // the user loads the map and its partition
     let mut graph = parse_osm(fixture("potsdam.osm.bz2")).expect("parse the map");
-    let mlp = MultiLevelPartition::read(fixture("karlsruhe.mlp")).expect("read the partition");
+    let layers = ["potsdam.256", "potsdam.32", "potsdam.4"].map(|name| {
+        let mut metis = Metis::default();
+        metis
+            .feed(&fs::read(fixture(name)).expect("read the layer"))
+            .expect("decode the layer");
+        metis.finish().expect("decode the layer")
+    });
+    let mlp = MultiLevelPartition::from_layers(layers).expect("combine the layers");
 
     // preprocesses it once: overlay graph, then one customization per metric
     let overlay = precalculate(&mut graph, &mlp);
