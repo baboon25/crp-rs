@@ -2,6 +2,7 @@
 
 mod algorithm;
 mod datastructures;
+pub mod encoder;
 mod metrics;
 mod mlp;
 mod precalculation;
