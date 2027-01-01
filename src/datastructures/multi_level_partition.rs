@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+
 use std::fs::File;
 use std::io::{self, BufRead, BufReader, BufWriter, Write};
 use std::path::Path;

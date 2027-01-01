@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+
 //! Builds a road graph from an OpenStreetMap XML file.
 
 use std::collections::btree_map::Entry;

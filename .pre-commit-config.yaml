@@ -12,6 +12,14 @@ repos:
         args: [ --toml, tools/codespell.toml, --write-changes ]
         additional_dependencies: [ tomli ]
 
+  - repo: https://github.com/fast/hawkeye
+    rev: v7.3.0
+    hooks:
+      - id: hawkeye-format
+        # Add missing license headers; the commit is stopped so you can review and re-add
+        args: [ --config, tools/licenserc.toml ]
+        types: [ rust ]
+
   - repo: local
     hooks:
       - id: cargo-fmt

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+
 use super::MinIdQueue;
 use crate::metrics::{CostFunction, TurnCost};
 use crate::{MAX_WEIGHT, TurnOrder, Weight as PathWeight};

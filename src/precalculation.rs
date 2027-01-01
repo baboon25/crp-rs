@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+
 use std::collections::HashMap;
 
 use crate::datastructures::{EdgeWeight, Graph, GraphBuilder, MultiLevelPartition, OverlayGraph};

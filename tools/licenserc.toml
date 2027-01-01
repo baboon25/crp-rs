@@ -1,0 +1,12 @@
+# License headers, added by the pre-commit hook and checked in CI.
+# Run from the repository root:  hawkeye format --config tools/licenserc.toml
+
+[header]
+builtin = "SPDX"
+
+[props]
+spdx_license_expression = "MIT"
+
+[files]
+root = "{{ cwd }}"
+includes = [ "**/*.rs" ]

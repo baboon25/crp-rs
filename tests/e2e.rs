@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+
 //! End-to-end test of CRP: load a map, preprocess it once, then ask for shortest routes.
 //!
 //! Fixtures in `examples/karlsruhe/`: `karlsruhe.osm.bz2` (the map) and `karlsruhe.mlp`
