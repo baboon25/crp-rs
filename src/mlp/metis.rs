@@ -2,8 +2,7 @@ use std::fs::File;
 use std::io::{self, BufRead, BufReader, BufWriter, Write};
 use std::path::Path;
 
-use crate::datastructures::total_bits;
-use crate::{Count, Index, MultiLevelPartition, PV, PartitionReader, PartitionWriter};
+use crate::{Count, Index, MultiLevelPartition, PV, PartitionReader, PartitionWriter, total_bits};
 
 /// Reads the partition files of METIS and KaHIP: line `v` holds the cell of vertex `v`.
 ///

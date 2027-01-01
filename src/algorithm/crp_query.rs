@@ -622,8 +622,9 @@ fn stall_bound(dist: Weight, diff: i32) -> Weight {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::MultiLevelPartition;
     use crate::algorithm::Dijkstra;
-    use crate::datastructures::{EdgeAttributes, MultiLevelPartition};
+    use crate::datastructures::EdgeAttributes;
     use crate::metrics::CostFunction;
 
     /// Edge data for tests: the cost functions read `EdgeAttributes::length` instead.

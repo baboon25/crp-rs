@@ -2,8 +2,8 @@
 
 use std::collections::HashMap;
 
-use crate::datastructures::{EdgeWeight, Graph, GraphBuilder, MultiLevelPartition, OverlayGraph};
-use crate::{Index, PV};
+use crate::datastructures::{EdgeWeight, Graph, GraphBuilder, OverlayGraph};
+use crate::{Index, MultiLevelPartition, PV};
 
 /// Prepares `graph` for queries on the partition `mlp`, which must have a cell for every
 /// vertex of `graph`, and returns its overlay graph.
