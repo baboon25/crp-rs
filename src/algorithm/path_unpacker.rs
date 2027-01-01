@@ -244,7 +244,7 @@ mod tests {
     use super::*;
     use crate::datastructures::EdgeAttributes;
     use crate::metrics::CostFunction;
-    use crate::{MultiLevelPartition, TurnOrder, VertexIdPair};
+    use crate::{TurnOrder, VertexIdPair, mlp::MultiLevelPartition};
 
     /// Edge data for tests: the cost functions read `EdgeAttributes::length` instead.
     #[derive(Debug, Default, Clone)]

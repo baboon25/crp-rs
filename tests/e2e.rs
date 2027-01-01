@@ -11,8 +11,8 @@ use std::path::PathBuf;
 
 use crp_rs::encoder::{Decoder, MetisDecoder};
 use crp_rs::{
-    CrpQuery, Dijkstra, DistanceFunction, HopFunction, MAX_WEIGHT, Metric, MultiLevelPartition,
-    Query, precalculate,
+    CrpQuery, Dijkstra, DistanceFunction, HopFunction, MAX_WEIGHT, Metric, Query,
+    mlp::MultiLevelPartition, precalculate,
 };
 
 mod common;

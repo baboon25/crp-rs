@@ -4,13 +4,12 @@ mod algorithm;
 mod datastructures;
 pub mod encoder;
 mod metrics;
-mod mlp;
+pub mod mlp;
 mod precalculation;
 
 pub use algorithm::*;
 pub use datastructures::*;
 pub use metrics::*;
-pub use mlp::*;
 pub use precalculation::*;
 
 pub type Index = usize;
