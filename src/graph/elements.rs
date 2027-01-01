@@ -30,7 +30,7 @@ pub struct Vertex {
 pub struct EdgeAttributes<W: EdgeWeight> {
     pub length: u32,
     pub weight: W,
-    #[allow(dead_code, reason = "no caller yet; see #18")]
+    #[allow(dead_code, reason = "not set or read yet")]
     pub(crate) max_height: f32,
 }
 
@@ -46,7 +46,8 @@ impl<W: EdgeWeight + Default> From<u32> for EdgeAttributes<W> {
 
 #[derive(Debug, Default)]
 pub(crate) struct Edge<W: EdgeWeight> {
-    #[allow(dead_code, reason = "no caller yet; see #18")]
+    /// The position of the edge in the list passed to [`Graph::from_edges`](super::Graph::from_edges).
+    #[allow(dead_code, reason = "not read yet")]
     pub(crate) index: Index,
     pub(crate) attributes: EdgeAttributes<W>,
 }

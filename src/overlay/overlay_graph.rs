@@ -102,8 +102,8 @@ impl OverlayGraph {
                     original_vertex: target,
                     neighbor_overlay_vertex: vertices.len() - 1,
                     cell_number: target_pv,
-                    // the backward edge of this very edge: the original searches for one
-                    // from `start`, which finds the same edge for parallel edges
+                    // the backward edge of this very edge: searching for one from `start`
+                    // would find the same edge for all parallel edges
                     original_edge: graph.entry_offset(target)
                         + graph.forward_edge(forward_edge).entry_point as Index,
                     entry_exit_point: vec![0; overlay_level],

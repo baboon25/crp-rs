@@ -120,9 +120,6 @@ impl<W: EdgeWeight, T: TurnCost> Metric<W, T> {
     /// number of weights, vertices and differences, then the cell weights, the
     /// per-vertex turn-table offsets (entry offset, then exit offset) and the
     /// differences, one space-separated line each.
-    ///
-    /// Unlike the original, the offsets are not packed into 16 bits each, so there is
-    /// no limit on the number of differences.
     pub fn write_to(&self, mut writer: impl Write) -> io::Result<()> {
         let offsets: Vec<Index> = self
             .turn_table_offsets
