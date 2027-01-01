@@ -30,8 +30,6 @@ pub struct Vertex {
 pub struct EdgeAttributes<W: EdgeWeight> {
     pub length: u32,
     pub weight: W,
-    #[allow(dead_code, reason = "not set or read yet")]
-    pub(crate) max_height: f32,
 }
 
 /// An edge of the given length, with default values for everything else.
