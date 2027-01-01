@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use crate::{Count, PV};
+use crate::{Count, MultiLevelPartition, PV};
 
 use super::*;
 

@@ -204,7 +204,7 @@ impl<V: Copy> Search<V> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::Count;
+    use crate::{Count, MultiLevelPartition};
 
     /// Edge data for tests: the cost function reads `EdgeAttributes::length` instead.
     #[derive(Debug, Default, Clone)]

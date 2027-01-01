@@ -242,9 +242,9 @@ impl<'a, W: EdgeWeight, T: TurnCost> PathUnpacker<'a, W, T> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::datastructures::{EdgeAttributes, MultiLevelPartition};
+    use crate::datastructures::EdgeAttributes;
     use crate::metrics::CostFunction;
-    use crate::{TurnOrder, VertexIdPair};
+    use crate::{MultiLevelPartition, TurnOrder, VertexIdPair};
 
     /// Edge data for tests: the cost functions read `EdgeAttributes::length` instead.
     #[derive(Debug, Default, Clone)]
