@@ -1,16 +1,12 @@
 // SPDX-License-Identifier: MIT
 
-mod algorithm;
-mod datastructures;
 pub mod encoder;
-mod metrics;
+pub mod graph;
+pub mod metric;
+mod min_id_queue;
 pub mod mlp;
-mod precalculation;
-
-pub use algorithm::*;
-pub use datastructures::*;
-pub use metrics::*;
-pub use precalculation::*;
+pub mod overlay;
+pub mod query;
 
 pub type Index = usize;
 pub type Weight = u32;

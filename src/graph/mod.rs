@@ -1,10 +1,14 @@
 // SPDX-License-Identifier: MIT
 
+//! The road graph CRP works on: vertices, edges and turn tables.
+
+mod elements;
+
+pub use elements::*;
+
 use std::collections::HashMap;
 
-use crate::{Count, PV};
-
-use super::*;
+use crate::{Count, Index, PV, TurnOrder};
 
 #[derive(Debug)]
 pub struct Graph<W: EdgeWeight, T> {

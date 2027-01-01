@@ -1,20 +1,7 @@
 // SPDX-License-Identifier: MIT
 
-mod graph;
-mod level_info;
-mod min_id_queue;
-mod overlay_graph;
-mod overlay_weights;
-
-pub use graph::*;
-pub use level_info::*;
-pub(crate) use min_id_queue::{Entry, MinIdQueue};
-pub use overlay_graph::*;
-pub use overlay_weights::*;
-
-use std::hash::Hash;
-
 use crate::{Index, TurnOrder};
+
 pub trait EdgeType {}
 
 pub trait EdgeWeight {
@@ -83,13 +70,7 @@ pub struct BackwardEdge<W: EdgeWeight> {
 /// Models an entry or exit point in the graph.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Hash, Eq)]
 pub struct SubVertex {
-    original_id: Index,
-    turn_order: TurnOrder,
-    exit: bool,
-}
-
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
-pub struct VertexIdPair {
-    pub original_vertex: Index,
-    pub id: Index,
+    pub(crate) original_id: Index,
+    pub(crate) turn_order: TurnOrder,
+    pub(crate) exit: bool,
 }

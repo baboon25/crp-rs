@@ -13,7 +13,7 @@ pub struct LevelInfo {
 
 impl LevelInfo {
     /// Creates the layout from the bit offsets of the levels, as
-    /// [`MultiLevelPartition::pv_offsets`](crate::MultiLevelPartition::pv_offsets)
+    /// [`MultiLevelPartition::pv_offsets`](crate::mlp::MultiLevelPartition::pv_offsets)
     /// gives them. The offsets are trusted, not checked: they start at 0, never
     /// decrease, and end at most at 64.
     pub fn new(offset: Vec<u8>) -> Self {

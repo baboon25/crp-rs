@@ -2,8 +2,10 @@
 
 use std::collections::HashMap;
 
-use crate::datastructures::{EdgeWeight, Graph, GraphBuilder, OverlayGraph};
+use crate::graph::{EdgeWeight, Graph, GraphBuilder};
 use crate::{Index, PV, mlp::MultiLevelPartition};
+
+use super::OverlayGraph;
 
 /// Prepares `graph` for queries on the partition `mlp`, which must have a cell for every
 /// vertex of `graph`, and returns its overlay graph.
@@ -141,8 +143,8 @@ mod tests {
     use std::collections::HashSet;
 
     use super::*;
-    use crate::algorithm::{CrpQuery, Dijkstra, Query};
-    use crate::metrics::{DistanceFunction, Metric, TurnCost};
+    use crate::metric::{DistanceFunction, Metric, TurnCost};
+    use crate::query::{CrpQuery, Dijkstra, Query};
     use crate::{MAX_WEIGHT, TurnOrder, Weight};
 
     /// Edge data for tests: the cost functions read `EdgeAttributes::length` instead.

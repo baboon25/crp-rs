@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MIT
 
+//! Shortest-path queries, with CRP or plain Dijkstra.
+
 use crate::{Index, Weight};
 
 mod crp_query;
@@ -26,4 +28,10 @@ pub trait Query {
     /// using the metric `metric_id` as cost function.
     fn vertex_query(&mut self, source_id: Index, target_id: Index, metric_id: Index)
     -> QueryResult;
+}
+
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct VertexIdPair {
+    pub original_vertex: Index,
+    pub id: Index,
 }

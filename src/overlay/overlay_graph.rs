@@ -2,13 +2,15 @@
 
 use std::collections::HashMap;
 
-use crate::{Count, PV, mlp::MultiLevelPartition};
+use crate::graph::{EdgeWeight, Graph, SubVertex};
+use crate::mlp::MultiLevelPartition;
+use crate::{Count, Index, PV};
 
-use super::*;
+use super::LevelInfo;
 
 /// An overlay vertex. `neighbor_overlay_vertex` is the neighboring overlay vertex
-/// incident to `original_edge`, which is the index of a [`ForwardEdge`] for an exit
-/// vertex and the index of a [`BackwardEdge`] for an entry vertex.
+/// incident to `original_edge`, which is the index of a [`ForwardEdge`](crate::graph::ForwardEdge) for an exit
+/// vertex and the index of a [`BackwardEdge`](crate::graph::BackwardEdge) for an entry vertex.
 /// `entry_exit_point[l - 1]` is the vertex's entry or exit point index in its cell on
 /// every level `l` on which it is an overlay vertex.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -360,6 +362,7 @@ impl OverlayGraph {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::TurnOrder;
 
     #[derive(Debug, Default, Clone)]
     struct NoWeight;

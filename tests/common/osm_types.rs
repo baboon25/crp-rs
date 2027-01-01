@@ -3,7 +3,9 @@
 //! The OSM-specific edge data and turn types of a parsed map. The CRP library itself is
 //! generic over both; these only exist so the acceptance test can route on a real map.
 
-use crp_rs::{EdgeWeight, MAX_WEIGHT, TurnCost, Weight};
+use crp_rs::graph::EdgeWeight;
+use crp_rs::metric::TurnCost;
+use crp_rs::{MAX_WEIGHT, Weight};
 
 /// The edge data of a road parsed from OSM, beyond its length.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
