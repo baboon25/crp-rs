@@ -69,7 +69,7 @@ pub struct BackwardEdge<W: EdgeWeight> {
 
 /// Models an entry or exit point in the graph.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Hash, Eq)]
-pub struct SubVertex {
+pub(crate) struct SubVertex {
     pub(crate) original_id: Index,
     pub(crate) turn_order: TurnOrder,
     pub(crate) exit: bool,

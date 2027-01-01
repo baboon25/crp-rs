@@ -15,7 +15,7 @@ use super::{OverlayGraph, OverlayVertex};
 /// A weight includes the turn costs at the entry and at the exit vertex, but not the
 /// boundary edges that enter and leave the cell.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct OverlayWeights {
+pub(crate) struct OverlayWeights {
     weights: Vec<PathWeight>,
 }
 

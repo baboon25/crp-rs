@@ -8,9 +8,9 @@ mod crp_query;
 mod dijkstra;
 mod path_unpacker;
 
-pub use crp_query::*;
-pub use dijkstra::*;
-pub use path_unpacker::*;
+pub use crp_query::CrpQuery;
+pub use dijkstra::Dijkstra;
+pub(crate) use path_unpacker::PathUnpacker;
 
 /// The result of a [`Query`].
 pub struct QueryResult {
@@ -31,7 +31,7 @@ pub trait Query {
 }
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
-pub struct VertexIdPair {
+pub(crate) struct VertexIdPair {
     pub original_vertex: Index,
     pub id: Index,
 }

@@ -4,7 +4,10 @@
 
 mod elements;
 
-pub use elements::*;
+pub use elements::{
+    BackwardEdge, Coordinate, EdgeAttributes, EdgeType, EdgeWeight, ForwardEdge, Vertex,
+};
+pub(crate) use elements::{Edge, SubVertex};
 
 use std::collections::HashMap;
 
@@ -154,11 +157,11 @@ impl<W: EdgeWeight, T> Graph<W, T> {
         self.turn_types.as_slice()
     }
 
-    pub fn set_cell_numbers(&mut self, cell_numbers: Vec<PV>) {
+    pub(crate) fn set_cell_numbers(&mut self, cell_numbers: Vec<PV>) {
         self.cell_numbers = cell_numbers;
     }
 
-    pub fn set_overlay_mapping(&mut self, overlay_vertices: HashMap<SubVertex, Index>) {
+    pub(crate) fn set_overlay_mapping(&mut self, overlay_vertices: HashMap<SubVertex, Index>) {
         self.overlay_vertices = overlay_vertices;
     }
 
@@ -221,8 +224,8 @@ impl<W: EdgeWeight, T> Graph<W, T> {
         self.cell_numbers.len()
     }
 
-    #[inline]
-    pub fn count_overlay_vertex_mappings(&self) -> Count {
+    #[cfg(test)]
+    pub(crate) fn count_overlay_vertex_mappings(&self) -> Count {
         self.overlay_vertices.len()
     }
 
@@ -271,8 +274,8 @@ impl<W: EdgeWeight, T> Graph<W, T> {
 
     /// Iterates over the overlay vertex mapping as `(sub-vertex, overlay vertex)` pairs,
     /// in arbitrary order.
-    #[inline]
-    pub fn overlay_mappings(&self) -> impl Iterator<Item = (&SubVertex, Index)> + '_ {
+    #[cfg(test)]
+    pub(crate) fn overlay_mappings(&self) -> impl Iterator<Item = (&SubVertex, Index)> + '_ {
         self.overlay_vertices
             .iter()
             .map(|(sub_vertex, &index)| (sub_vertex, index))
@@ -450,7 +453,7 @@ impl<W: EdgeWeight + Default, T: Default> Graph<W, T> {
 }
 
 #[derive(Debug)]
-pub struct GraphBuilder<W: EdgeWeight, T> {
+pub(crate) struct GraphBuilder<W: EdgeWeight, T> {
     pub vertices: Vec<Vertex>,
 
     // edges

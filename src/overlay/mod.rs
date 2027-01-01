@@ -7,7 +7,8 @@ mod overlay_graph;
 mod overlay_weights;
 mod precalculation;
 
-pub use level_info::*;
-pub use overlay_graph::*;
-pub use overlay_weights::*;
-pub use precalculation::*;
+pub(crate) use level_info::LevelInfo;
+pub use overlay_graph::OverlayGraph;
+pub(crate) use overlay_graph::OverlayVertex;
+pub(crate) use overlay_weights::OverlayWeights;
+pub use precalculation::precalculate;

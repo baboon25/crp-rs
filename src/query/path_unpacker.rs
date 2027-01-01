@@ -16,7 +16,7 @@ use super::VertexIdPair;
 /// the path enters that vertex; any other `id` is the graph's edge count plus an overlay
 /// vertex. Overlay vertices come in pairs: an entry vertex, then an exit vertex of the
 /// same cell, which a shortest path through that cell connects.
-pub struct PathUnpacker<'a, W: EdgeWeight, T: TurnCost> {
+pub(crate) struct PathUnpacker<'a, W: EdgeWeight, T: TurnCost> {
     graph: &'a Graph<W, T>,
     overlay_graph: &'a OverlayGraph,
     metrics: &'a [Metric<W, T>],

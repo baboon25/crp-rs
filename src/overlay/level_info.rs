@@ -7,7 +7,7 @@ use crate::{Count, Index, PV};
 /// argument for the methods that take a level. Level `l` occupies the bits
 /// `offset[l - 1]..offset[l]` of a cell number.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct LevelInfo {
+pub(crate) struct LevelInfo {
     offset: Vec<u8>,
 }
 
@@ -30,7 +30,7 @@ impl LevelInfo {
     }
 
     /// The cell on level `l` in `cell_number`.
-    #[inline]
+    #[cfg(test)]
     pub fn cell_number_on_level(&self, l: Index, cell_number: PV) -> Index {
         debug_assert!(0 < l && l < self.offset.len());
         let mask = PV::MAX
@@ -64,11 +64,6 @@ impl LevelInfo {
     #[inline]
     pub fn level_count(&self) -> Count {
         self.offset.len() - 1
-    }
-
-    #[inline]
-    pub fn offsets(&self) -> &[u8] {
-        &self.offset
     }
 }
 
