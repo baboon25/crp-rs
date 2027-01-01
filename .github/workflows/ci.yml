@@ -22,18 +22,21 @@ jobs:
   codespell:
     uses: ./.github/workflows/codespell.yml
 
+  license:
+    uses: ./.github/workflows/license.yml
+
   test:
     uses: ./.github/workflows/rust-test.yml
 
   # Stage 2: e2e tests, only on PRs into main and once stage 1 passes
   e2e:
-    needs: [ lint, codespell, test ]
+    needs: [ lint, codespell, license, test ]
     if: github.event_name == 'pull_request' && github.base_ref == 'main'
     uses: ./.github/workflows/rust-e2e.yml
 
   # Docs, only on merge to main
   docs:
-    needs: [ lint, codespell, test ]
+    needs: [ lint, codespell, license, test ]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     uses: ./.github/workflows/rust-doc.yml
     permissions:

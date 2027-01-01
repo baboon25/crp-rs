@@ -1,0 +1,26 @@
+---
+name: License
+
+on:
+  # Called from ci.yml, which sets triggers, ordering and concurrency
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  license:
+    name: Check for license headers
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install HawkEye
+        uses: taiki-e/install-action@3e258e9f8bebcb4a8b78db183a4c155b8469827b # v2.91.15
+        with:
+          tool: hawkeye@7.3.0
+
+      - name: Check license headers
+        run: hawkeye check --config tools/licenserc.toml
