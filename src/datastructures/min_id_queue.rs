@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+
 use crate::{INVALID_ID, Weight};
 
 /// An element of a [`MinIdQueue`]: an id, its key and an optional payload.

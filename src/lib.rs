@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+
 mod algorithm;
 mod datastructures;
 mod metrics;

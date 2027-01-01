@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+
 use crate::{Count, Index, PV};
 
 /// Where each level of the overlay graph lies in a cell number. Levels are counted

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+
 //! The OSM-specific edge data and turn types of a parsed map. The CRP library itself is
 //! generic over both; these only exist so the acceptance test can route on a real map.
 

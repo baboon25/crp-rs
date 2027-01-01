@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+
 use crate::{Index, Weight};
 
 mod crp_query;

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+
 use crate::datastructures::{EdgeWeight, Entry, Graph, MinIdQueue};
 use crate::{Count, Index, MAX_WEIGHT, TurnCost, VertexIdPair, Weight};
 

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+
 mod graph;
 mod level_info;
 mod min_id_queue;

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+
 use super::{OsmEdge, StreetType};
 use crp_rs::{CostFunction, EdgeAttributes, MAX_WEIGHT, TurnCost, Weight};
 
