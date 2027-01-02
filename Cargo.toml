@@ -8,4 +8,9 @@ license = "MIT"
 
 [dev-dependencies]
 bzip2 = "0.6.1"
+gungraun = "0.20.2"
 quick-xml = "0.43.0"
+
+[[bench]]
+name = "potsdam"
+harness = false
