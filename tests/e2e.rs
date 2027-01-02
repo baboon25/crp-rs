@@ -9,11 +9,12 @@
 use std::fs;
 use std::path::PathBuf;
 
+use crp_rs::MAX_WEIGHT;
 use crp_rs::encoder::{Decoder, MetisDecoder};
-use crp_rs::{
-    CrpQuery, Dijkstra, DistanceFunction, HopFunction, MAX_WEIGHT, Metric, MultiLevelPartition,
-    Query, precalculate,
-};
+use crp_rs::metric::{DistanceFunction, HopFunction, Metric};
+use crp_rs::mlp::MultiLevelPartition;
+use crp_rs::overlay::precalculate;
+use crp_rs::query::{CrpQuery, Dijkstra, Query};
 
 mod common;
 use common::{TimeFunction, parse_osm};

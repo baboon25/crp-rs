@@ -1,8 +1,12 @@
 // SPDX-License-Identifier: MIT
 
-use crate::datastructures::{EdgeWeight, Entry, Graph, MinIdQueue, OverlayGraph};
-use crate::metrics::{Metric, TurnCost};
-use crate::{Count, Index, MAX_WEIGHT, PV, VertexIdPair, Weight};
+use crate::graph::{EdgeWeight, Graph};
+use crate::metric::{Metric, TurnCost};
+use crate::min_id_queue::{Entry, MinIdQueue};
+use crate::overlay::OverlayGraph;
+use crate::{Count, Index, MAX_WEIGHT, PV, Weight};
+
+use super::VertexIdPair;
 
 /// Expands the shortcuts of a path found on the overlay graph into the vertices of the
 /// original graph.
@@ -12,7 +16,7 @@ use crate::{Count, Index, MAX_WEIGHT, PV, VertexIdPair, Weight};
 /// the path enters that vertex; any other `id` is the graph's edge count plus an overlay
 /// vertex. Overlay vertices come in pairs: an entry vertex, then an exit vertex of the
 /// same cell, which a shortest path through that cell connects.
-pub struct PathUnpacker<'a, W: EdgeWeight, T: TurnCost> {
+pub(crate) struct PathUnpacker<'a, W: EdgeWeight, T: TurnCost> {
     graph: &'a Graph<W, T>,
     overlay_graph: &'a OverlayGraph,
     metrics: &'a [Metric<W, T>],
@@ -242,9 +246,9 @@ impl<'a, W: EdgeWeight, T: TurnCost> PathUnpacker<'a, W, T> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::datastructures::EdgeAttributes;
-    use crate::metrics::CostFunction;
-    use crate::{MultiLevelPartition, TurnOrder, VertexIdPair};
+    use crate::graph::EdgeAttributes;
+    use crate::metric::CostFunction;
+    use crate::{TurnOrder, mlp::MultiLevelPartition};
 
     /// Edge data for tests: the cost functions read `EdgeAttributes::length` instead.
     #[derive(Debug, Default, Clone)]

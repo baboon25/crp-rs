@@ -7,13 +7,13 @@ use crate::{Count, Index, PV};
 /// argument for the methods that take a level. Level `l` occupies the bits
 /// `offset[l - 1]..offset[l]` of a cell number.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct LevelInfo {
+pub(crate) struct LevelInfo {
     offset: Vec<u8>,
 }
 
 impl LevelInfo {
     /// Creates the layout from the bit offsets of the levels, as
-    /// [`MultiLevelPartition::pv_offsets`](crate::MultiLevelPartition::pv_offsets)
+    /// [`MultiLevelPartition::pv_offsets`](crate::mlp::MultiLevelPartition::pv_offsets)
     /// gives them. The offsets are trusted, not checked: they start at 0, never
     /// decrease, and end at most at 64.
     pub fn new(offset: Vec<u8>) -> Self {
@@ -27,16 +27,6 @@ impl LevelInfo {
         let l_sv = self.highest_differing_level(s_cell_number, v_cell_number);
         let l_tv = self.highest_differing_level(v_cell_number, t_cell_number);
         l_sv.min(l_tv)
-    }
-
-    /// The cell on level `l` in `cell_number`.
-    #[inline]
-    pub fn cell_number_on_level(&self, l: Index, cell_number: PV) -> Index {
-        debug_assert!(0 < l && l < self.offset.len());
-        let mask = PV::MAX
-            .checked_shl(self.offset[l] as u32)
-            .map_or(PV::MAX, |high_bits| !high_bits);
-        checked_shr(cell_number & mask, self.offset[l - 1]) as Index
     }
 
     /// Returns the highest level on which the cell numbers `c1` and `c2` name
@@ -65,11 +55,6 @@ impl LevelInfo {
     pub fn level_count(&self) -> Count {
         self.offset.len() - 1
     }
-
-    #[inline]
-    pub fn offsets(&self) -> &[u8] {
-        &self.offset
-    }
 }
 
 /// `value >> bits`, but 0 when `bits` is 64. A one-cell level above a full 64 bits
@@ -82,6 +67,17 @@ fn checked_shr(value: PV, bits: u8) -> PV {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    impl LevelInfo {
+        /// The cell on level `l` in `cell_number`.
+        pub(crate) fn cell_number_on_level(&self, l: Index, cell_number: PV) -> Index {
+            debug_assert!(0 < l && l < self.offset.len());
+            let mask = PV::MAX
+                .checked_shl(self.offset[l] as u32)
+                .map_or(PV::MAX, |high_bits| !high_bits);
+            checked_shr(cell_number & mask, self.offset[l - 1]) as Index
+        }
+    }
 
     /// Levels of 3, 1 and 2 bits, so a shift or mask of the wrong width picks up a
     /// neighboring level.

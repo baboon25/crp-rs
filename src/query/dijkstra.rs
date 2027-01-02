@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: MIT
 
-use crate::datastructures::{EdgeWeight, Entry, Graph, MinIdQueue};
-use crate::{Count, Index, MAX_WEIGHT, TurnCost, VertexIdPair, Weight};
+use crate::graph::{EdgeWeight, Graph};
+use crate::metric::{Metric, TurnCost};
+use crate::min_id_queue::{Entry, MinIdQueue};
+use crate::{Count, Index, MAX_WEIGHT, Weight};
 
-use super::{Query, QueryResult};
-use crate::metrics::Metric;
+use super::{Query, QueryResult, VertexIdPair};
 
 /// Plain Dijkstra on the turn-aware graph. Search states are entry points
 /// (backward edge ids), so turn costs can be charged when leaving a vertex.
@@ -154,7 +155,7 @@ impl<W: EdgeWeight, T: TurnCost> Query for Dijkstra<'_, W, T> {
 #[cfg(test)]
 mod query_tests {
     use super::*;
-    use crate::metrics::{DistanceFunction, HopFunction};
+    use crate::metric::{DistanceFunction, HopFunction};
 
     use crate::TurnOrder;
 

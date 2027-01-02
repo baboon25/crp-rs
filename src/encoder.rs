@@ -7,7 +7,7 @@
 
 use std::io::{self, Write};
 
-use crate::{Index, Layer};
+use crate::{Index, mlp::Layer};
 
 /// Turns a value into the bytes of a file.
 pub trait Encoder {

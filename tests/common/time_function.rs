@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MIT
 
 use super::{OsmEdge, StreetType};
-use crp_rs::{CostFunction, EdgeAttributes, MAX_WEIGHT, TurnCost, Weight};
+use crp_rs::graph::EdgeAttributes;
+use crp_rs::metric::{CostFunction, TurnCost};
+use crp_rs::{MAX_WEIGHT, Weight};
 
 /// The travel time along a path in seconds, at each road's speed limit, or a typical
 /// speed for its street type where the limit is unknown.

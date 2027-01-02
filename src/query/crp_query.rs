@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: MIT
 
-use crate::datastructures::{EdgeWeight, Entry, Graph, MinIdQueue, OverlayGraph};
-use crate::metrics::{Metric, TurnCost};
-use crate::{Count, Index, MAX_WEIGHT, PV, TurnOrder, VertexIdPair, Weight};
+use crate::graph::{EdgeWeight, Graph};
+use crate::metric::{Metric, TurnCost};
+use crate::min_id_queue::{Entry, MinIdQueue};
+use crate::overlay::OverlayGraph;
+use crate::{Count, Index, MAX_WEIGHT, PV, TurnOrder, Weight};
 
-use super::{PathUnpacker, Query, QueryResult};
+use super::{PathUnpacker, Query, QueryResult, VertexIdPair};
 
 /// The bidirectional multi-level query of CRP. Near the source and the target it searches
 /// the graph; farther away it moves along the overlay on the highest level that keeps both
@@ -622,10 +624,10 @@ fn stall_bound(dist: Weight, diff: i32) -> Weight {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::MultiLevelPartition;
-    use crate::algorithm::Dijkstra;
-    use crate::datastructures::EdgeAttributes;
-    use crate::metrics::CostFunction;
+    use crate::graph::EdgeAttributes;
+    use crate::metric::CostFunction;
+    use crate::mlp::MultiLevelPartition;
+    use crate::query::Dijkstra;
 
     /// Edge data for tests: the cost functions read `EdgeAttributes::length` instead.
     #[derive(Debug, Default, Clone)]

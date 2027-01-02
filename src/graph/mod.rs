@@ -1,28 +1,35 @@
 // SPDX-License-Identifier: MIT
 
+//! The road graph CRP works on: vertices, edges and turn tables.
+
+mod elements;
+
+pub use elements::{
+    BackwardEdge, Coordinate, EdgeAttributes, EdgeType, EdgeWeight, ForwardEdge, Vertex,
+};
+pub(crate) use elements::{Edge, SubVertex};
+
 use std::collections::HashMap;
 
-use crate::{Count, PV};
-
-use super::*;
+use crate::{Count, Index, PV, TurnOrder};
 
 #[derive(Debug)]
 pub struct Graph<W: EdgeWeight, T> {
-    vertices: Vec<Vertex>,
+    pub(crate) vertices: Vec<Vertex>,
 
     // edges
-    forward_edges: Vec<ForwardEdge<W>>,
-    backward_edges: Vec<BackwardEdge<W>>,
+    pub(crate) forward_edges: Vec<ForwardEdge<W>>,
+    pub(crate) backward_edges: Vec<BackwardEdge<W>>,
 
     // turn tables
-    turn_types: Vec<T>,
+    pub(crate) turn_types: Vec<T>,
 
     // PV
-    cell_numbers: Vec<PV>,
-    max_edges_in_cell: Index,
-    forward_edge_cell_offset: Vec<Index>,
-    backward_edge_cell_offset: Vec<Index>,
-    overlay_vertices: HashMap<SubVertex, Index>,
+    pub(crate) cell_numbers: Vec<PV>,
+    pub(crate) max_edges_in_cell: Index,
+    pub(crate) forward_edge_cell_offset: Vec<Index>,
+    pub(crate) backward_edge_cell_offset: Vec<Index>,
+    pub(crate) overlay_vertices: HashMap<SubVertex, Index>,
 }
 
 // hand-written: the derive would require `W: Default, T: Default` for an empty graph
@@ -150,11 +157,11 @@ impl<W: EdgeWeight, T> Graph<W, T> {
         self.turn_types.as_slice()
     }
 
-    pub fn set_cell_numbers(&mut self, cell_numbers: Vec<PV>) {
+    pub(crate) fn set_cell_numbers(&mut self, cell_numbers: Vec<PV>) {
         self.cell_numbers = cell_numbers;
     }
 
-    pub fn set_overlay_mapping(&mut self, overlay_vertices: HashMap<SubVertex, Index>) {
+    pub(crate) fn set_overlay_mapping(&mut self, overlay_vertices: HashMap<SubVertex, Index>) {
         self.overlay_vertices = overlay_vertices;
     }
 
@@ -218,11 +225,6 @@ impl<W: EdgeWeight, T> Graph<W, T> {
     }
 
     #[inline]
-    pub fn count_overlay_vertex_mappings(&self) -> Count {
-        self.overlay_vertices.len()
-    }
-
-    #[inline]
     pub const fn coordinate(&self, v: Index) -> Coordinate {
         debug_assert!(v < self.count_vertices());
         self.vertices.as_slice()[v].coord
@@ -263,15 +265,6 @@ impl<W: EdgeWeight, T> Graph<W, T> {
     #[inline]
     pub fn cell_numbers(&self) -> impl Iterator<Item = PV> + '_ {
         self.cell_numbers.iter().copied()
-    }
-
-    /// Iterates over the overlay vertex mapping as `(sub-vertex, overlay vertex)` pairs,
-    /// in arbitrary order.
-    #[inline]
-    pub fn overlay_mappings(&self) -> impl Iterator<Item = (&SubVertex, Index)> + '_ {
-        self.overlay_vertices
-            .iter()
-            .map(|(sub_vertex, &index)| (sub_vertex, index))
     }
 
     /// Iterates over all vertices (excluding the sentinel) as `(index, vertex)` pairs.
@@ -434,71 +427,12 @@ impl<W: EdgeWeight + Default, T: Default> Graph<W, T> {
             }
         }
 
-        GraphBuilder {
+        Self {
             vertices,
             forward_edges,
             backward_edges,
             turn_types,
             ..Default::default()
-        }
-        .build()
-    }
-}
-
-#[derive(Debug)]
-pub struct GraphBuilder<W: EdgeWeight, T> {
-    pub vertices: Vec<Vertex>,
-
-    // edges
-    pub forward_edges: Vec<ForwardEdge<W>>,
-    pub backward_edges: Vec<BackwardEdge<W>>,
-
-    // turn tables
-    pub turn_types: Vec<T>,
-
-    // PV
-    pub cell_numbers: Vec<PV>,
-    pub max_edges_in_cell: Index,
-    pub forward_edge_cell_offset: Vec<Index>,
-    pub backward_edge_cell_offset: Vec<Index>,
-    pub overlay_vertices: HashMap<SubVertex, Index>,
-}
-
-// hand-written: the derive would require `W: Default, T: Default` for an empty builder
-impl<W: EdgeWeight, T> Default for GraphBuilder<W, T> {
-    fn default() -> Self {
-        Graph::default().into()
-    }
-}
-
-impl<W: EdgeWeight, T> GraphBuilder<W, T> {
-    pub fn build(self) -> Graph<W, T> {
-        Graph {
-            vertices: self.vertices,
-            forward_edges: self.forward_edges,
-            backward_edges: self.backward_edges,
-            turn_types: self.turn_types,
-            cell_numbers: self.cell_numbers,
-            max_edges_in_cell: self.max_edges_in_cell,
-            forward_edge_cell_offset: self.forward_edge_cell_offset,
-            backward_edge_cell_offset: self.backward_edge_cell_offset,
-            overlay_vertices: self.overlay_vertices,
-        }
-    }
-}
-
-impl<W: EdgeWeight, T> From<Graph<W, T>> for GraphBuilder<W, T> {
-    fn from(value: Graph<W, T>) -> Self {
-        GraphBuilder {
-            vertices: value.vertices,
-            forward_edges: value.forward_edges,
-            backward_edges: value.backward_edges,
-            turn_types: value.turn_types,
-            cell_numbers: value.cell_numbers,
-            max_edges_in_cell: value.max_edges_in_cell,
-            forward_edge_cell_offset: value.forward_edge_cell_offset,
-            backward_edge_cell_offset: value.backward_edge_cell_offset,
-            overlay_vertices: value.overlay_vertices,
         }
     }
 }
@@ -606,24 +540,22 @@ mod tests {
             }
         }
 
-        let builder = GraphBuilder {
+        Graph {
             vertices,
             forward_edges,
             backward_edges,
             turn_types,
             ..Default::default()
-        };
-        builder.build()
+        }
     }
 
     fn fixture() -> TestGraph {
-        let builder = GraphBuilder {
+        Graph {
             cell_numbers: CELL_NUMBERS.to_vec(),
             forward_edge_cell_offset: FORWARD_CELL_OFFSETS.to_vec(),
             backward_edge_cell_offset: BACKWARD_CELL_OFFSETS.to_vec(),
-            ..GraphBuilder::from(from_edges(N, &EDGES, &CELLS))
-        };
-        builder.build()
+            ..from_edges(N, &EDGES, &CELLS)
+        }
     }
 
     #[test]

@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: MIT
 
-use super::MinIdQueue;
-use crate::metrics::{CostFunction, TurnCost};
-use crate::{MAX_WEIGHT, TurnOrder, Weight as PathWeight};
+use crate::graph::{EdgeWeight, Graph};
+use crate::metric::{CostFunction, TurnCost};
+use crate::min_id_queue::MinIdQueue;
+use crate::{Index, MAX_WEIGHT, TurnOrder, Weight as PathWeight};
 
-use super::*;
+use super::{OverlayGraph, OverlayVertex};
 
 /// The weights of the cell cliques of an [`OverlayGraph`] for one cost function: for
 /// every cell, the length of a shortest path within the cell from each entry point to
@@ -14,7 +15,7 @@ use super::*;
 /// A weight includes the turn costs at the entry and at the exit vertex, but not the
 /// boundary edges that enter and leave the cell.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct OverlayWeights {
+pub(crate) struct OverlayWeights {
     weights: Vec<PathWeight>,
 }
 
@@ -204,7 +205,8 @@ impl<V: Copy> Search<V> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{Count, MultiLevelPartition};
+    use crate::graph::EdgeAttributes;
+    use crate::{Count, mlp::MultiLevelPartition};
 
     /// Edge data for tests: the cost function reads `EdgeAttributes::length` instead.
     #[derive(Debug, Default, Clone)]

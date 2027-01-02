@@ -13,7 +13,8 @@ use quick_xml::events::{BytesStart, Event};
 use quick_xml::{Reader, XmlVersion};
 
 use super::{OsmEdge, StreetType, TurnType};
-use crp_rs::{Coordinate, EdgeAttributes, Graph, Index};
+use crp_rs::Index;
+use crp_rs::graph::{Coordinate, EdgeAttributes, Graph};
 
 /// The graph parsed from an OSM file: OSM edge data and turn types.
 pub type OsmGraph = Graph<OsmEdge, TurnType>;

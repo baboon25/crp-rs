@@ -2,8 +2,10 @@
 
 use std::collections::HashMap;
 
-use crate::datastructures::{EdgeWeight, Graph, GraphBuilder, OverlayGraph};
-use crate::{Index, MultiLevelPartition, PV};
+use crate::graph::{EdgeWeight, Graph};
+use crate::{Index, PV, mlp::MultiLevelPartition};
+
+use super::OverlayGraph;
 
 /// Prepares `graph` for queries on the partition `mlp`, which must have a cell for every
 /// vertex of `graph`, and returns its overlay graph.
@@ -45,12 +47,11 @@ fn build_cell_numbers<W: EdgeWeight, T>(graph: &mut Graph<W, T>, mlp: &MultiLeve
 /// each cell start and how many edges a cell has at most.
 fn sort_vertices_by_cell_number<W: EdgeWeight, T>(graph: &mut Graph<W, T>) {
     let n = graph.count_vertices();
-    let mut builder = GraphBuilder::from(std::mem::take(graph));
-    let cell_count = builder.cell_numbers.len();
+    let cell_count = graph.cell_numbers.len();
 
     // counting sort by cell: the old ids in their new order
     let mut cell_start = vec![0; cell_count + 1];
-    for vertex in &builder.vertices[..n] {
+    for vertex in &graph.vertices[..n] {
         cell_start[vertex.pv_ptr + 1] += 1;
     }
     for c in 0..cell_count {
@@ -58,7 +59,7 @@ fn sort_vertices_by_cell_number<W: EdgeWeight, T>(graph: &mut Graph<W, T>) {
     }
     let mut order = vec![0; n];
     let mut next = cell_start.clone();
-    for (u, vertex) in builder.vertices[..n].iter().enumerate() {
+    for (u, vertex) in graph.vertices[..n].iter().enumerate() {
         order[next[vertex.pv_ptr]] = u;
         next[vertex.pv_ptr] += 1;
     }
@@ -67,44 +68,38 @@ fn sort_vertices_by_cell_number<W: EdgeWeight, T>(graph: &mut Graph<W, T>) {
         new_id[u] = v;
     }
 
-    let first_out: Vec<Index> = builder.vertices.iter().map(|v| v.first_out).collect();
-    let first_in: Vec<Index> = builder.vertices.iter().map(|v| v.first_in).collect();
-    let (mut forward_edges, new_first_out) = regroup(
-        std::mem::take(&mut builder.forward_edges),
-        &first_out,
-        &order,
-    );
-    let (mut backward_edges, new_first_in) = regroup(
-        std::mem::take(&mut builder.backward_edges),
-        &first_in,
-        &order,
-    );
+    let first_out: Vec<Index> = graph.vertices.iter().map(|v| v.first_out).collect();
+    let first_in: Vec<Index> = graph.vertices.iter().map(|v| v.first_in).collect();
+    let (mut forward_edges, new_first_out) =
+        regroup(std::mem::take(&mut graph.forward_edges), &first_out, &order);
+    let (mut backward_edges, new_first_in) =
+        regroup(std::mem::take(&mut graph.backward_edges), &first_in, &order);
     for edge in &mut forward_edges {
         edge.head = new_id[edge.head];
     }
     for edge in &mut backward_edges {
         edge.tail = new_id[edge.tail];
     }
-    builder.forward_edges = forward_edges;
-    builder.backward_edges = backward_edges;
+    graph.forward_edges = forward_edges;
+    graph.backward_edges = backward_edges;
 
     // the sentinel stays last and keeps its offsets
-    let old_vertices = builder.vertices[..n].to_vec();
+    let old_vertices = graph.vertices[..n].to_vec();
     for (v, &u) in order.iter().enumerate() {
-        builder.vertices[v] = old_vertices[u];
-        builder.vertices[v].first_out = new_first_out[v];
-        builder.vertices[v].first_in = new_first_in[v];
+        graph.vertices[v] = old_vertices[u];
+        graph.vertices[v].first_out = new_first_out[v];
+        graph.vertices[v].first_in = new_first_in[v];
     }
 
-    builder.forward_edge_cell_offset = cell_start[..cell_count]
+    graph.forward_edge_cell_offset = cell_start[..cell_count]
         .iter()
         .map(|&v| new_first_out[v])
         .collect();
-    builder.backward_edge_cell_offset = cell_start[..cell_count]
+    graph.backward_edge_cell_offset = cell_start[..cell_count]
         .iter()
         .map(|&v| new_first_in[v])
         .collect();
-    builder.max_edges_in_cell = cell_start
+    graph.max_edges_in_cell = cell_start
         .windows(2)
         .map(|cell| {
             let forward = new_first_out[cell[1]] - new_first_out[cell[0]];
@@ -113,8 +108,6 @@ fn sort_vertices_by_cell_number<W: EdgeWeight, T>(graph: &mut Graph<W, T>) {
         })
         .max()
         .unwrap_or_default();
-
-    *graph = builder.build();
 }
 
 /// Arranges `edges`, where the edges of vertex `u` are `edges[first[u]..first[u + 1]]`,
@@ -141,8 +134,8 @@ mod tests {
     use std::collections::HashSet;
 
     use super::*;
-    use crate::algorithm::{CrpQuery, Dijkstra, Query};
-    use crate::metrics::{DistanceFunction, Metric, TurnCost};
+    use crate::metric::{DistanceFunction, Metric, TurnCost};
+    use crate::query::{CrpQuery, Dijkstra, Query};
     use crate::{MAX_WEIGHT, TurnOrder, Weight};
 
     /// Edge data for tests: the cost functions read `EdgeAttributes::length` instead.

@@ -4,12 +4,13 @@ use std::collections::HashMap;
 use std::io::{self, BufRead, Write};
 use std::str::FromStr;
 
-use crate::datastructures::{EdgeAttributes, EdgeWeight, Graph, OverlayGraph, OverlayWeights};
+use crate::graph::{EdgeAttributes, EdgeWeight, Graph};
+use crate::overlay::{OverlayGraph, OverlayWeights};
 use crate::{Index, MAX_WEIGHT, TurnOrder, Weight};
 
 /// A turn type that knows what taking the turn costs.
 pub trait TurnCost {
-    /// The costs of taking this turn, at most [`MAX_WEIGHT`](crate::MAX_WEIGHT);
+    /// The costs of taking this turn, at most [`MAX_WEIGHT`];
     /// `MAX_WEIGHT` forbids the turn.
     fn turn_costs(&self) -> Weight;
 }
@@ -19,7 +20,7 @@ pub trait CostFunction<W: EdgeWeight, T: TurnCost> {
     /// The weight of an edge with `attributes`.
     fn weight(&self, attributes: &EdgeAttributes<W>) -> Weight;
 
-    /// The costs of a turn of type `cost`, at most [`MAX_WEIGHT`](crate::MAX_WEIGHT);
+    /// The costs of a turn of type `cost`, at most [`MAX_WEIGHT`];
     /// `MAX_WEIGHT` forbids the turn. Defaults to the turn type's own costs.
     fn turn_costs(&self, cost: &T) -> Weight {
         cost.turn_costs()
@@ -119,9 +120,6 @@ impl<W: EdgeWeight, T: TurnCost> Metric<W, T> {
     /// number of weights, vertices and differences, then the cell weights, the
     /// per-vertex turn-table offsets (entry offset, then exit offset) and the
     /// differences, one space-separated line each.
-    ///
-    /// Unlike the original, the offsets are not packed into 16 bits each, so there is
-    /// no limit on the number of differences.
     pub fn write_to(&self, mut writer: impl Write) -> io::Result<()> {
         let offsets: Vec<Index> = self
             .turn_table_offsets

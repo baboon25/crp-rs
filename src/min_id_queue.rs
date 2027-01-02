@@ -42,32 +42,8 @@ impl<V> MinIdQueue<V> {
     }
 
     #[inline]
-    #[allow(dead_code, reason = "no caller yet; see #18")]
-    pub fn len(&self) -> usize {
-        self.heap.len()
-    }
-
-    #[inline]
-    #[allow(dead_code, reason = "no caller yet; see #18")]
-    pub fn id_count(&self) -> usize {
-        self.id_pos.len()
-    }
-
-    #[inline]
     pub fn contains(&self, id: usize) -> bool {
         self.id_pos[id] != INVALID_ID
-    }
-
-    /// Current key of `id`, or `None` if it is not queued.
-    #[allow(dead_code, reason = "no caller yet; see #18")]
-    pub fn key(&self, id: usize) -> Option<Weight> {
-        self.position(id).map(|pos| self.heap[pos].key)
-    }
-
-    /// Smallest entry, without removing it.
-    #[allow(dead_code, reason = "no caller yet; see #18")]
-    pub fn peek(&self) -> Option<&Entry<V>> {
-        self.heap.first()
     }
 
     /// Smallest key, or `None` if the queue is empty.
@@ -116,32 +92,6 @@ impl<V> MinIdQueue<V> {
                 true
             }
             Some(_) => false,
-        }
-    }
-
-    /// Lowers the key of a queued `id` if `key` is smaller. Returns whether it changed.
-    #[allow(dead_code, reason = "no caller yet; see #18")]
-    pub fn decrease_key(&mut self, id: usize, key: Weight) -> bool {
-        let pos = self.position(id).expect("id is not queued");
-        if key < self.heap[pos].key {
-            self.heap[pos].key = key;
-            self.move_up(pos);
-            true
-        } else {
-            false
-        }
-    }
-
-    /// Raises the key of a queued `id` if `key` is larger. Returns whether it changed.
-    #[allow(dead_code, reason = "no caller yet; see #18")]
-    pub fn increase_key(&mut self, id: usize, key: Weight) -> bool {
-        let pos = self.position(id).expect("id is not queued");
-        if key > self.heap[pos].key {
-            self.heap[pos].key = key;
-            self.move_down(pos);
-            true
-        } else {
-            false
         }
     }
 
@@ -227,10 +177,9 @@ mod tests {
     #[test]
     fn empty_queue_has_nothing_to_pop() {
         let mut queue = MinIdQueue::<()>::new(4);
-        assert_eq!(queue.peek(), None);
         assert_eq!(queue.peek_key(), None);
         assert_eq!(queue.pop(), None);
-        assert_eq!(queue.key(0), None);
+        assert!(!queue.contains(0));
     }
 
     #[test]
@@ -275,14 +224,14 @@ mod tests {
         for _ in 0..5_000 {
             let id = (rnd() % n as u64) as usize;
             let key = (rnd() % 1_000) as Weight;
-            match rnd() % 4 {
+            match rnd() % 3 {
                 0 | 1 => {
                     queue.push_or_decrease(id, key, ());
                     if model[id].is_none_or(|old| key < old) {
                         model[id] = Some(key);
                     }
                 }
-                2 => match queue.pop() {
+                _ => match queue.pop() {
                     Some(entry) => {
                         let min = model.iter().flatten().min().copied();
                         assert_eq!(Some(entry.key), min, "popped a key that is not the minimum");
@@ -291,54 +240,24 @@ mod tests {
                     }
                     None => assert!(model.iter().all(Option::is_none)),
                 },
-                _ => {
-                    if queue.contains(id) {
-                        queue.increase_key(id, key);
-                        model[id] = model[id].max(Some(key));
-                    }
-                }
             }
             for (i, &expected) in model.iter().enumerate() {
-                assert_eq!(queue.key(i), expected);
+                assert_eq!(queue.contains(i), expected.is_some());
             }
+            assert_eq!(queue.peek_key(), model.iter().flatten().min().copied());
         }
     }
 
     #[test]
-    fn decrease_key_moves_an_entry_to_the_front() {
+    fn a_decreased_entry_moves_to_the_front() {
         let mut queue = MinIdQueue::new(10);
         for id in 0..10 {
             queue.push(id, 100 + id as Weight, ());
         }
 
-        assert!(queue.decrease_key(9, 1));
+        assert!(queue.push_or_decrease(9, 1, ()));
 
-        assert_eq!(queue.peek().map(|e| (e.id, e.key)), Some((9, 1)));
-    }
-
-    #[test]
-    fn decrease_key_ignores_a_larger_key() {
-        let mut queue = MinIdQueue::new(2);
-        queue.push(0, 5, ());
-
-        assert!(!queue.decrease_key(0, 7));
-        assert!(!queue.decrease_key(0, 5));
-
-        assert_eq!(queue.key(0), Some(5));
-    }
-
-    #[test]
-    fn increase_key_moves_an_entry_to_the_back() {
-        let mut queue = MinIdQueue::new(10);
-        for id in 0..10 {
-            queue.push(id, id as Weight, ());
-        }
-
-        assert!(queue.increase_key(0, 1_000));
-        assert!(!queue.increase_key(1, 0));
-
-        let order: Vec<_> = drain(&mut queue).into_iter().map(|(id, _, _)| id).collect();
-        assert_eq!(order, vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 0]);
+        assert_eq!(queue.pop().map(|e| (e.id, e.key)), Some((9, 1)));
     }
 
     #[test]
@@ -365,12 +284,5 @@ mod tests {
         assert!((0..8).all(|id| !queue.contains(id)));
         queue.push(3, 1, ()); // panics in debug builds if 3 were still marked as queued
         assert_eq!(drain(&mut queue), vec![(3, 1, ())]);
-    }
-
-    #[test]
-    #[should_panic(expected = "id is not queued")]
-    fn decrease_key_of_an_unqueued_id_panics() {
-        let mut queue = MinIdQueue::<()>::new(2);
-        queue.decrease_key(1, 0);
     }
 }

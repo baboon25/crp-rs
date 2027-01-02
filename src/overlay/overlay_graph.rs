@@ -2,17 +2,19 @@
 
 use std::collections::HashMap;
 
-use crate::{Count, MultiLevelPartition, PV};
+use crate::graph::{EdgeWeight, Graph, SubVertex};
+use crate::mlp::MultiLevelPartition;
+use crate::{Count, Index, PV};
 
-use super::*;
+use super::LevelInfo;
 
 /// An overlay vertex. `neighbor_overlay_vertex` is the neighboring overlay vertex
-/// incident to `original_edge`, which is the index of a [`ForwardEdge`] for an exit
-/// vertex and the index of a [`BackwardEdge`] for an entry vertex.
+/// incident to `original_edge`, which is the index of a [`ForwardEdge`](crate::graph::ForwardEdge) for an exit
+/// vertex and the index of a [`BackwardEdge`](crate::graph::BackwardEdge) for an entry vertex.
 /// `entry_exit_point[l - 1]` is the vertex's entry or exit point index in its cell on
 /// every level `l` on which it is an overlay vertex.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct OverlayVertex {
+pub(crate) struct OverlayVertex {
     pub original_vertex: Index,
     pub neighbor_overlay_vertex: Index,
     pub cell_number: PV,
@@ -21,7 +23,7 @@ pub struct OverlayVertex {
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct Cell {
+pub(crate) struct Cell {
     /// p_C
     pub num_entry_points: Index,
     /// q_C
@@ -46,24 +48,6 @@ pub struct OverlayGraph {
 }
 
 impl OverlayGraph {
-    pub fn from_parts(
-        overlay_vertices: Vec<OverlayVertex>,
-        vertex_count_in_level: Vec<Count>,
-        cell_mapping: Vec<HashMap<PV, Cell>>,
-        overlay_id_mapping: Vec<Index>,
-        level_info: LevelInfo,
-        weight_vector_size: Count,
-    ) -> Self {
-        Self {
-            overlay_vertices,
-            vertex_count_in_level,
-            cell_mapping,
-            overlay_id_mapping,
-            level_info,
-            weight_vector_size,
-        }
-    }
-
     /// Builds the overlay graph of `graph`, whose cell numbers must already be set,
     /// and stores the mapping from sub-vertices to overlay vertices in `graph`.
     pub fn new<W: EdgeWeight + Default, T: Default>(
@@ -118,8 +102,8 @@ impl OverlayGraph {
                     original_vertex: target,
                     neighbor_overlay_vertex: vertices.len() - 1,
                     cell_number: target_pv,
-                    // the backward edge of this very edge: the original searches for one
-                    // from `start`, which finds the same edge for parallel edges
+                    // the backward edge of this very edge: searching for one from `start`
+                    // would find the same edge for all parallel edges
                     original_edge: graph.entry_offset(target)
                         + graph.forward_edge(forward_edge).entry_point as Index,
                     entry_exit_point: vec![0; overlay_level],
@@ -239,13 +223,13 @@ impl OverlayGraph {
     }
 
     #[inline]
-    pub fn vertex(&self, u: Index) -> &OverlayVertex {
+    pub(crate) fn vertex(&self, u: Index) -> &OverlayVertex {
         debug_assert!(u < self.overlay_vertices.len());
         &self.overlay_vertices[u]
     }
 
     /// The cell on level `l` that contains the vertices with `cell_number`.
-    pub fn cell(&self, cell_number: PV, l: Index) -> &Cell {
+    pub(crate) fn cell(&self, cell_number: PV, l: Index) -> &Cell {
         debug_assert!(0 < l && l <= self.level_info.level_count());
         let truncated_cell_number = self.level_info.truncate_to_level(cell_number, l);
         let mapping_for_level = &self.cell_mapping[l - 1];
@@ -253,15 +237,9 @@ impl OverlayGraph {
         &mapping_for_level[&truncated_cell_number]
     }
 
-    /// Iterates over all overlay vertices.
-    #[inline]
-    pub fn vertices(&self) -> impl Iterator<Item = &OverlayVertex> + '_ {
-        self.overlay_vertices.iter()
-    }
-
     /// Iterates over all outgoing neighbors of the entry vertex `u` on level `l`, as
     /// `(exit vertex, index into the weight vector)` pairs.
-    pub fn out_neighbors_of(
+    pub(crate) fn out_neighbors_of(
         &self,
         u: Index,
         l: Index,
@@ -282,7 +260,11 @@ impl OverlayGraph {
 
     /// Iterates over all incoming neighbors of the exit vertex `v` on level `l`, as
     /// `(entry vertex, index into the weight vector)` pairs.
-    pub fn in_neighbors_of(&self, v: Index, l: Index) -> impl Iterator<Item = (Index, Index)> + '_ {
+    pub(crate) fn in_neighbors_of(
+        &self,
+        v: Index,
+        l: Index,
+    ) -> impl Iterator<Item = (Index, Index)> + '_ {
         let vertex = self.vertex(v);
         debug_assert!(0 < l && l <= vertex.entry_exit_point.len());
         let exit_point = vertex.entry_exit_point[l - 1];
@@ -297,7 +279,7 @@ impl OverlayGraph {
     }
 
     /// Iterates over all cells on level `l`, as `(cell, truncated cell number)` pairs.
-    pub fn cells(&self, l: Index) -> impl Iterator<Item = (&Cell, PV)> + '_ {
+    pub(crate) fn cells(&self, l: Index) -> impl Iterator<Item = (&Cell, PV)> + '_ {
         debug_assert!(0 < l && l <= self.level_info.level_count());
         self.cell_mapping[l - 1]
             .iter()
@@ -315,51 +297,62 @@ impl OverlayGraph {
         self.vertex_count_in_level[l - 1]
     }
 
-    #[inline]
-    pub fn count_cells_in_level(&self, l: Index) -> Count {
-        debug_assert!(0 < l && l <= self.cell_mapping.len());
-        self.cell_mapping[l - 1].len()
-    }
-
     /// The overlay vertex that is the entry point of `cell` with index `entry_point_index`.
     #[inline]
-    pub fn entry_point(&self, cell: &Cell, entry_point_index: Index) -> Index {
+    pub(crate) fn entry_point(&self, cell: &Cell, entry_point_index: Index) -> Index {
         debug_assert!(entry_point_index < cell.num_entry_points);
         self.overlay_id_mapping[cell.overlay_id_offset + entry_point_index]
     }
 
-    /// The overlay vertex that is the exit point of `cell` with index `exit_point_index`.
     #[inline]
-    pub fn exit_point(&self, cell: &Cell, exit_point_index: Index) -> Index {
-        debug_assert!(exit_point_index < cell.num_exit_points);
-        self.overlay_id_mapping[cell.overlay_id_offset + cell.num_entry_points + exit_point_index]
-    }
-
-    #[inline]
-    pub fn level_info(&self) -> &LevelInfo {
+    pub(crate) fn level_info(&self) -> &LevelInfo {
         &self.level_info
     }
 
     #[inline]
-    pub fn query_level(&self, s_cell_number: PV, t_cell_number: PV, v_cell_number: PV) -> Index {
+    pub(crate) fn query_level(
+        &self,
+        s_cell_number: PV,
+        t_cell_number: PV,
+        v_cell_number: PV,
+    ) -> Index {
         self.level_info
             .query_level(s_cell_number, t_cell_number, v_cell_number)
     }
 
     #[inline]
-    pub fn weight_vector_size(&self) -> Count {
+    pub(crate) fn weight_vector_size(&self) -> Count {
         self.weight_vector_size
-    }
-
-    #[inline]
-    pub fn overlay_id_mapping(&self) -> &[Index] {
-        &self.overlay_id_mapping
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::TurnOrder;
+
+    impl OverlayGraph {
+        /// The overlay vertex that is the exit point of `cell` with index `exit_point_index`.
+        pub(crate) fn exit_point(&self, cell: &Cell, exit_point_index: Index) -> Index {
+            debug_assert!(exit_point_index < cell.num_exit_points);
+            self.overlay_id_mapping
+                [cell.overlay_id_offset + cell.num_entry_points + exit_point_index]
+        }
+    }
+
+    impl<W: EdgeWeight, T> Graph<W, T> {
+        pub(crate) fn count_overlay_vertex_mappings(&self) -> Count {
+            self.overlay_vertices.len()
+        }
+
+        /// Iterates over the overlay vertex mapping as `(sub-vertex, overlay vertex)` pairs,
+        /// in arbitrary order.
+        pub(crate) fn overlay_mappings(&self) -> impl Iterator<Item = (&SubVertex, Index)> + '_ {
+            self.overlay_vertices
+                .iter()
+                .map(|(sub_vertex, &index)| (sub_vertex, index))
+        }
+    }
 
     #[derive(Debug, Default, Clone)]
     struct NoWeight;
