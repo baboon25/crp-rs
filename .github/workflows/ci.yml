@@ -28,10 +28,10 @@ jobs:
   test:
     uses: ./.github/workflows/rust-test.yml
 
-  # Stage 2: one release build, only on PRs into main and once stage 1 passes
+  # Stage 2: one release build, on main and on PRs into it, once stage 1 passes
   build:
     needs: [ lint, codespell, license, test ]
-    if: github.event_name == 'pull_request' && github.base_ref == 'main'
+    if: github.ref == 'refs/heads/main' || github.base_ref == 'main'
     uses: ./.github/workflows/rust-build.yml
 
   # Stage 3: runs the release build; skipped if it is
