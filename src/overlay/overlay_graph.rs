@@ -304,13 +304,6 @@ impl OverlayGraph {
         self.overlay_id_mapping[cell.overlay_id_offset + entry_point_index]
     }
 
-    /// The overlay vertex that is the exit point of `cell` with index `exit_point_index`.
-    #[cfg(test)]
-    pub(crate) fn exit_point(&self, cell: &Cell, exit_point_index: Index) -> Index {
-        debug_assert!(exit_point_index < cell.num_exit_points);
-        self.overlay_id_mapping[cell.overlay_id_offset + cell.num_entry_points + exit_point_index]
-    }
-
     #[inline]
     pub(crate) fn level_info(&self) -> &LevelInfo {
         &self.level_info
@@ -337,6 +330,29 @@ impl OverlayGraph {
 mod tests {
     use super::*;
     use crate::TurnOrder;
+
+    impl OverlayGraph {
+        /// The overlay vertex that is the exit point of `cell` with index `exit_point_index`.
+        pub(crate) fn exit_point(&self, cell: &Cell, exit_point_index: Index) -> Index {
+            debug_assert!(exit_point_index < cell.num_exit_points);
+            self.overlay_id_mapping
+                [cell.overlay_id_offset + cell.num_entry_points + exit_point_index]
+        }
+    }
+
+    impl<W: EdgeWeight, T> Graph<W, T> {
+        pub(crate) fn count_overlay_vertex_mappings(&self) -> Count {
+            self.overlay_vertices.len()
+        }
+
+        /// Iterates over the overlay vertex mapping as `(sub-vertex, overlay vertex)` pairs,
+        /// in arbitrary order.
+        pub(crate) fn overlay_mappings(&self) -> impl Iterator<Item = (&SubVertex, Index)> + '_ {
+            self.overlay_vertices
+                .iter()
+                .map(|(sub_vertex, &index)| (sub_vertex, index))
+        }
+    }
 
     #[derive(Debug, Default, Clone)]
     struct NoWeight;

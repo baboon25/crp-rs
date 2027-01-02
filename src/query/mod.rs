@@ -20,6 +20,7 @@ pub struct QueryResult {
     pub path_weight: Weight,
 }
 
+/// A way to compute shortest paths, such as [`CrpQuery`] or [`Dijkstra`].
 pub trait Query {
     /// Computes the shortest path from the edge `source_id` to the edge `target_id`,
     /// using the metric `metric_id` as cost function.

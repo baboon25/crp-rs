@@ -29,16 +29,6 @@ impl LevelInfo {
         l_sv.min(l_tv)
     }
 
-    /// The cell on level `l` in `cell_number`.
-    #[cfg(test)]
-    pub fn cell_number_on_level(&self, l: Index, cell_number: PV) -> Index {
-        debug_assert!(0 < l && l < self.offset.len());
-        let mask = PV::MAX
-            .checked_shl(self.offset[l] as u32)
-            .map_or(PV::MAX, |high_bits| !high_bits);
-        checked_shr(cell_number & mask, self.offset[l - 1]) as Index
-    }
-
     /// Returns the highest level on which the cell numbers `c1` and `c2` name
     /// different cells. If no such level exists, returns 0.
     #[inline]
@@ -77,6 +67,17 @@ fn checked_shr(value: PV, bits: u8) -> PV {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    impl LevelInfo {
+        /// The cell on level `l` in `cell_number`.
+        pub(crate) fn cell_number_on_level(&self, l: Index, cell_number: PV) -> Index {
+            debug_assert!(0 < l && l < self.offset.len());
+            let mask = PV::MAX
+                .checked_shl(self.offset[l] as u32)
+                .map_or(PV::MAX, |high_bits| !high_bits);
+            checked_shr(cell_number & mask, self.offset[l - 1]) as Index
+        }
+    }
 
     /// Levels of 3, 1 and 2 bits, so a shift or mask of the wrong width picks up a
     /// neighboring level.

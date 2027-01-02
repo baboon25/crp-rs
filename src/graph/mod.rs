@@ -224,11 +224,6 @@ impl<W: EdgeWeight, T> Graph<W, T> {
         self.cell_numbers.len()
     }
 
-    #[cfg(test)]
-    pub(crate) fn count_overlay_vertex_mappings(&self) -> Count {
-        self.overlay_vertices.len()
-    }
-
     #[inline]
     pub const fn coordinate(&self, v: Index) -> Coordinate {
         debug_assert!(v < self.count_vertices());
@@ -270,15 +265,6 @@ impl<W: EdgeWeight, T> Graph<W, T> {
     #[inline]
     pub fn cell_numbers(&self) -> impl Iterator<Item = PV> + '_ {
         self.cell_numbers.iter().copied()
-    }
-
-    /// Iterates over the overlay vertex mapping as `(sub-vertex, overlay vertex)` pairs,
-    /// in arbitrary order.
-    #[cfg(test)]
-    pub(crate) fn overlay_mappings(&self) -> impl Iterator<Item = (&SubVertex, Index)> + '_ {
-        self.overlay_vertices
-            .iter()
-            .map(|(sub_vertex, &index)| (sub_vertex, index))
     }
 
     /// Iterates over all vertices (excluding the sentinel) as `(index, vertex)` pairs.
