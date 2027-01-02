@@ -1,0 +1,53 @@
+name: Archive branch
+
+# Saves the branch of a merged PR as the tag `archive/<branch>` and deletes it.
+# To restore it: git switch -c <branch> archive/<branch>
+on:
+  pull_request:
+    types: [ closed ]
+
+permissions:
+  contents: read
+
+jobs:
+  archive:
+    # branches of forks are not ours to delete
+    if: |
+      github.event.pull_request.merged &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.head_ref != github.event.repository.default_branch
+
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: write
+      pull-requests: write
+
+    steps:
+      - name: Tag and delete the branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BRANCH: ${{ github.head_ref }}
+          BASE: ${{ github.base_ref }}
+          NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          if ! git ls-remote --exit-code "https://github.com/$GH_REPO" "refs/heads/$BRANCH" > ref; then
+            echo "$BRANCH is already deleted"
+            exit 0
+          fi
+          sha=$(cut -f1 ref)
+
+          # a branch name can be used again, so the PR number keeps its tag unique
+          tag="archive/$BRANCH"
+          if git ls-remote --exit-code "https://github.com/$GH_REPO" "refs/tags/$tag"; then
+            tag="$tag-$NUMBER"
+          fi
+          gh api "repos/$GH_REPO/git/refs" -f ref="refs/tags/$tag" -f sha="$sha"
+
+          # deleting the base branch of an open PR would close that PR
+          for pr in $(gh pr list --base "$BRANCH" --json number --jq '.[].number'); do
+            gh pr edit "$pr" --base "$BASE"
+          done
+
+          gh api --method DELETE "repos/$GH_REPO/git/refs/heads/$BRANCH"
